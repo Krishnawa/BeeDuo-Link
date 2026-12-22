@@ -57,6 +57,12 @@ function drawPower() {
     + `<text x="512" y="570">3.3 V to every other chip</text>`;
 }
 
+function drawVoltageCheck() {
+  return block(880, 540, 220, 50, "ADS1015", "measures the terminal voltage")
+    + arrow("M1065 462V540")
+    + arrow("M930 540V505H405V470") + label(600, 498, "I2C");
+}
+
 // Port B is port A turned upside down, so these two helpers flip the y positions.
 function drawPort(letter) {
   const isA = letter === "A";
@@ -101,6 +107,7 @@ function drawDiagram() {
     + drawPort("A") + drawPort("B")
     + group("RS232-chip", block(690, 220, 170, 60, "SP3232E", "RS232, both ports"))
     + block(1030, 228, 70, 44, "GND", "shared")
+    + drawVoltageCheck()
     + drawPower();
 }
 

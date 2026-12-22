@@ -57,7 +57,7 @@ function drawHome(now) {
   // A dotted line under every terminal in use, except ground.
   for (const i of [0, 1, 3, 4]) {
     const port = ports[i < 2 ? 0 : 1];
-    if (!isOn(port)) continue;
+    if (!isOn(port) || findProblem(port)) continue;
     for (let y = 11; y < 24; y += 4) drawDot(TERMINAL_X[i], y);
   }
 
@@ -71,12 +71,25 @@ function drawHome(now) {
 
   drawBox(0, 54, WIDTH, 1);
   drawText(0, 56, settings.wireless === "Off" ? "USB only" : settings.wireless);
-  drawText(68, 56, "Press=Menu");
+  drawBattery();
+}
+
+function drawBattery() {
+  drawText(92, 56, BATTERY_LEVEL + "%");
+  drawBox(112, 56, 14, 7);
+  drawBox(113, 57, 12, 5, 0);
+  drawBox(126, 58, 2, 3);
+  drawBox(114, 58, Math.round(BATTERY_LEVEL / 10), 3);
 }
 
 // With one port on, its details use the full width.
 function drawOnePort(port) {
   drawText(0, 28, "Port " + "AB"[ports.indexOf(port)] + "  " + port.mode);
+  if (findProblem(port)) {
+    drawText(0, 37, "Not connected");
+    drawText(0, 46, findProblem(port));
+    return;
+  }
   let details = port.speed;
   if (port.mode !== "CAN") details += "  " + port.format;
   if (port.mode === "UART") details += "  " + port.voltage;
@@ -90,6 +103,11 @@ function drawBothPorts() {
   ports.forEach((port, i) => {
     const x = i * 66;
     drawText(x, 28, "AB"[i] + " " + port.mode);
+    if (findProblem(port)) {
+      drawText(x, 37, "Stopped");
+      drawText(x, 46, measuredVoltage(port) + " V");
+      return;
+    }
     drawText(x, 37, port.speed);
     drawText(x, 46, "T" + (port.sent % 1000) + " R" + (port.received % 1000));
   });

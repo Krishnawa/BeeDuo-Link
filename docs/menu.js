@@ -55,9 +55,7 @@ const MENUS = {
     title: "Settings",
     items: [
       { text: "Brightness", value: settings.brightness, open: "brightness" },
-      { text: "Sounds", value: settings.sound, action: () => {
-        settings.sound = settings.sound === "On" ? "Off" : "On";
-      } },
+      { text: "Volume", value: settings.volume, open: "volume" },
       { text: "About", open: "about" },
       BACK,
     ],
@@ -66,6 +64,13 @@ const MENUS = {
   brightness: () =>
     choiceMenu("Brightness", ["Low", "Medium", "High"], settings.brightness,
       (choice) => { settings.brightness = choice; }),
+
+  volume: () =>
+    choiceMenu("Volume", ["Off", "Low", "Medium", "High"], settings.volume,
+      (choice) => {
+        settings.volume = choice;
+        playSound("done"); // so you hear the new volume
+      }),
 
   about: () => ({
     title: "About",
@@ -102,6 +107,9 @@ const MENUS = {
       items.push({ text: "Terminator", value: port.terminator, action: () => {
         port.terminator = port.terminator === "On" ? "Off" : "On";
       } });
+    }
+    if (isOn(port)) {
+      items.push({ text: "Measured", value: measuredVoltage(port) + " V" });
     }
     return { title: "Port " + letter, items: [...items, BACK] };
   };
@@ -165,6 +173,24 @@ const MENUS = {
       } },
     ],
   });
+
+  // Opens by itself when the voltage on the wires does not suit the mode.
+  MENUS["stopped" + letter] = () => {
+    const items = [{ text: findProblem(port) || "Now connected" }];
+    const boardVoltage = measuredVoltage(port) + " V";
+    if (findProblem(port) && port.mode === "UART" && VOLTAGES.includes(boardVoltage)) {
+      items.push({ text: "Switch to " + boardVoltage, action: () => {
+        port.voltage = boardVoltage;
+        playSound("done");
+        goBack();
+      } });
+    }
+    items.push({ text: "Turn port off", action: () => {
+      changeMode(number, "Off");
+      goBack();
+    } });
+    return { title: "Port " + letter + " stopped", items: [...items, BACK] };
+  };
 
   MENUS["speed" + letter] = () =>
     choiceMenu("Port " + letter + " speed", SPEEDS[port.mode], port.speed,
