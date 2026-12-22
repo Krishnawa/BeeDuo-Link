@@ -33,7 +33,7 @@ const ports = [
   { mode: "Off", speed: "", format: "8N1", voltage: SAFE_VOLTAGE, terminator: "Off", sent: 0, received: 0 },
 ];
 
-const settings = { wireless: "Bluetooth", brightness: "High" };
+const settings = { wireless: "Bluetooth", brightness: "High", sound: "On" };
 
 // The packet list on the display.
 const packetView = { packets: [], showHex: true, paused: false, scroll: 0 };
