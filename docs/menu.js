@@ -13,6 +13,7 @@ const BACK = { text: "Back", action: () => goBack() };
 let openScreens = [{ name: "home", selected: 0 }];
 
 let wantedMode = "CAN"; // the mode waiting for "Yes, change"
+let wantedVoltage = "3.3 V"; // the voltage waiting for "Yes, change"
 
 function currentScreen() {
   return openScreens[openScreens.length - 1];
@@ -88,6 +89,9 @@ const MENUS = {
     if (isOn(port)) {
       items.push({ text: "Speed", value: port.speed, open: "speed" + letter });
     }
+    if (port.mode === "UART") {
+      items.push({ text: "Voltage", value: port.voltage, open: "voltage" + letter });
+    }
     if (isOn(port) && port.mode !== "CAN") {
       items.push({ text: "Format", value: port.format, open: "format" + letter });
     }
@@ -122,6 +126,34 @@ const MENUS = {
       { text: "No, keep " + port.mode, action: () => goBack() },
       { text: "Yes, change", action: () => {
         changeMode(number, wantedMode);
+        goBack(2);
+      } },
+    ],
+  });
+
+  // Changing the voltage also asks first, because too much can damage the other board.
+  MENUS["voltage" + letter] = () => ({
+    title: "Port " + letter + " voltage",
+    items: [
+      ...VOLTAGES.map((voltage) => ({
+        text: voltage,
+        isCurrent: voltage === port.voltage,
+        action: () => {
+          if (voltage === port.voltage) return goBack();
+          wantedVoltage = voltage;
+          openScreen("confirmVoltage" + letter);
+        },
+      })),
+      BACK,
+    ],
+  });
+
+  MENUS["confirmVoltage" + letter] = () => ({
+    title: "Port " + letter + " to " + wantedVoltage + "?",
+    items: [
+      { text: "No, keep " + port.voltage, action: () => goBack() },
+      { text: "Yes, change", action: () => {
+        port.voltage = wantedVoltage;
         goBack(2);
       } },
     ],

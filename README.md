@@ -30,12 +30,12 @@ To put it on a website, upload the `docs` folder and add this where you want the
 - **Packets on the display.** Moving dots show sent and received data, and a packet list shows the contents as hex or text.
 - **Three simple buttons.** Up, OK and Down. One press does one thing, and nothing needs to be held.
 - **Three ways to connect.** USB-C, Wi-Fi or Bluetooth LE.
-- **Desktop app.** Windows and Linux first, with a phone app later.
+- **Desktop app.** Windows and Linux first, with a an Android app later.
 - **Small.** The target is about 50 × 40 × 18 mm, including the case and battery.
 
 ## The display screens
 
-![All the display screens: home with one port, home with both ports, main menu, packets, packet options, port setup, choose mode, confirm, choose speed, wireless and settings](docs/images/screens.png)
+![All the display screens: home with one port, home with both ports, main menu, packets, packet options, port setup, choose mode, confirm, choose speed, choose voltage, wireless and settings](docs/images/screens.png)
 
 Press OK on the home screen to open the menu. Every list ends with Back. These pictures come from the simulator, so you can try each screen yourself.
 
@@ -50,6 +50,8 @@ Both ports share one connector with five screw terminals. The display shows a da
 | RS232 | TX | RX | GND | TX | RX |
 | CAN / CAN FD | H | L | GND | H | L |
 
+UART boards use different signal voltages. You will be able to set each UART port to 1.2, 1.8, 2.5, 3.3 or 5 V on the display. It starts at 1.8 V, and the device asks you to confirm before it changes.
+
 RS232 uses higher voltages than UART. Because the modes share terminals, the design needs protection parts so that choosing the wrong mode does not damage the device.
 
 ## How it works
@@ -62,10 +64,13 @@ The ESP32-S3 is the main chip. It runs the display, buttons, USB and wireless, a
 | --- | --- |
 | ESP32-S3-MINI-1 | Main controller with Wi-Fi, Bluetooth LE and USB |
 | MCP2518FD (one per port) | CAN FD controller |
-| TCAN3414 (one per port) | Connects the CAN controller to the CAN wires |
+| TCAN3413 (one per port) | Connects the CAN controller to the CAN wires |
 | THVD2450 (one per port) | Connects to the RS485 wires |
 | TRS3222E (shared) | Converts to RS232 voltages for both ports |
-| UART buffer and relays | Connect and protect the UART and RS232 lines |
+| TXU0202 (one per port) | Shifts UART signals to the voltage you choose |
+| DAC53202 and TLV9062 | Make the chosen voltage for each port |
+| TPS60150 | 5 V supply for the voltage setting |
+| Relays | Connect and protect the UART and RS232 lines |
 | 1.3" OLED, 128 × 64 | Display |
 | BQ24074 and TPS63802 | Battery charging and the 3.3 V supply |
 | Lithium cell, about 250 mAh | Estimated 1.5 to 2.5 hours on Wi-Fi |
@@ -85,7 +90,7 @@ The ESP32-S3 is the main chip. It runs the display, buttons, USB and wireless, a
 - [ ] Test the battery and charging
 - [ ] Design and test the circuit board in KiCad
 - [ ] Finish the firmware, case and user guide
-- [ ] Build the phone app
+- [ ] Build the Android app
 
 ## What is in this repository
 
