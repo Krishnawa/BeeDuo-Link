@@ -106,6 +106,7 @@ function moveKnob(movement) {
     knob.classList.add("pressed"); // looks pressed for a moment
     setTimeout(() => knob.classList.remove("pressed"), 110);
   }
+  playSound(movement === "press" ? "press" : "turn"); // in sounds.js
   useKnob(movement); // in menu.js
 }
 
@@ -134,7 +135,10 @@ const SHORTCUTS = {
   "Home screen": () => jumpTo(["home"]),
   "Packets": () => jumpTo(["home", "menu", "packets"]),
   "Port A setup": () => jumpTo(["home", "menu", "portA"]),
-  "Replay start-up": beginStartUp,
+  "Replay start-up": () => {
+    playSound("startUp");
+    beginStartUp();
+  },
 };
 
 function jumpTo(names) {
@@ -183,7 +187,7 @@ const MENU_MAP = [
   { name: "speedB", selected: 2, title: "Choose speed", note: "CAN lists FD speeds too", portB: "CAN" },
   { name: "voltageA", selected: 1, title: "Choose voltage", note: "Only for UART, 1.2 V to 5 V", portA: "UART" },
   { name: "wireless", selected: 1, title: "Wireless", note: "Off, Bluetooth or Wi-Fi" },
-  { name: "settings", selected: 0, title: "Settings", note: "Brightness and device details" },
+  { name: "settings", selected: 0, title: "Settings", note: "Brightness, sounds and device details" },
 ];
 
 function drawMenuMap() {
