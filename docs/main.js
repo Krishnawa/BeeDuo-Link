@@ -76,11 +76,13 @@ const HELP = {
   paused: ["Packets", "Paused. Turn the knob to scroll through packets. Press it to resume."],
   packetOptions: ["Packet options", "After you pause, turning the knob scrolls through older packets."],
   wireless: ["Wireless", "Own Wi-Fi keeps the device off other networks. Home Wi-Fi is the option that allows internet access."],
-  port: ["Port setup", "Only settings that apply to the chosen mode appear."],
+  port: ["Port setup", "Measured is the voltage on the wires. Only settings that apply to the chosen mode appear."],
   mode: ["Choose a mode", "The star marks the current mode. Choose Off for a port you are not using."],
   confirm: ["Confirm the change", "The first choice is No, so an accidental press changes nothing."],
   voltage: ["Choose the voltage", "Match the voltage of the board you are connecting. If you are not sure, check its manual first."],
   confirmVoltage: ["Confirm the voltage", "Too high a voltage can damage the other board, so the first choice is No."],
+  volume: ["Buzzer volume", "You hear a sample when you pick a volume. Off silences every sound."],
+  stopped: ["Port stopped", "The voltage on the wires does not suit this mode, so the port stays disconnected and nothing gets damaged."],
   startUp: ["Starting up", "The bee flies across while the device starts."],
   other: ["Settings", "Turn to a value and press, or choose Back."],
 };
@@ -157,6 +159,31 @@ shortcutRow.onclick = (event) => {
   if (button) SHORTCUTS[button.textContent]();
 };
 
+// ---------- Pretending to connect something ----------
+
+document.querySelectorAll("[data-wires]").forEach((list) => {
+  list.innerHTML = WIRED_CHOICES.map((choice) => `<option>${choice}</option>`).join("");
+  list.value = WIRED_CHOICES[0]; // some browsers remember the last choice after a reload
+  list.onchange = () => {
+    ports[Number(list.dataset.wires)].wiredTo = list.value;
+    showHelp();
+  };
+});
+
+// Sounds the alarm and opens the warning once, when a problem first appears.
+function warnAboutVoltage() {
+  ports.forEach((port, number) => {
+    const problem = findProblem(port);
+    const isNew = problem !== port.lastProblem || port.mode !== port.lastMode;
+    if (problem && isNew) {
+      playSound("alarm");
+      openScreen("stopped" + "AB"[number]);
+    }
+    port.lastProblem = problem;
+    port.lastMode = port.mode;
+  });
+}
+
 // ---------- Small drawings on the device ----------
 
 function drawConnector() {
@@ -181,13 +208,15 @@ const MENU_MAP = [
   { name: "menu", selected: 0, title: "Main menu", note: "Packets, both ports, wireless and settings" },
   { name: "packets", selected: 0, title: "Packets", note: "Live list of sent and received data" },
   { name: "packetOptions", selected: 0, title: "Packet options", note: "Pause, hex or text, clear" },
-  { name: "portA", selected: 0, title: "Port setup", note: "Mode, speed, format and terminator" },
+  { name: "portA", selected: 0, title: "Port setup", note: "Mode, measured voltage, speed, terminator" },
   { name: "modeA", selected: 1, title: "Choose mode", note: "UART, RS485, RS232, CAN or Off" },
   { name: "confirmA", selected: 0, title: "Confirm", note: "No is always first" },
   { name: "speedB", selected: 2, title: "Choose speed", note: "CAN lists FD speeds too", portB: "CAN" },
   { name: "voltageA", selected: 1, title: "Choose voltage", note: "Only for UART, 1.2 V to 5 V", portA: "UART" },
   { name: "wireless", selected: 1, title: "Wireless", note: "Off, Bluetooth or Wi-Fi" },
-  { name: "settings", selected: 0, title: "Settings", note: "Brightness, sounds and device details" },
+  { name: "settings", selected: 0, title: "Settings", note: "Brightness, volume and device details" },
+  { name: "volume", selected: 2, title: "Volume", note: "Off, Low, Medium or High" },
+  { name: "stoppedA", selected: 1, title: "Voltage warning", note: "Opens if the voltage is not safe", portA: "UART", wiredTo: "3.3 V board" },
 ];
 
 function drawMenuMap() {
@@ -199,9 +228,11 @@ function drawMenuMap() {
   map.querySelectorAll("canvas").forEach((canvas, i) => {
     changeMode(0, MENU_MAP[i].portA || "RS485"); // some pictures need another mode
     changeMode(1, MENU_MAP[i].portB || "Off");
+    ports[0].wiredTo = MENU_MAP[i].wiredTo || "Matching device";
     drawScreen(MENU_MAP[i].name, MENU_MAP[i].selected, performance.now());
     showPixels(canvas);
   });
+  ports[0].wiredTo = "Matching device";
   changeMode(0, "RS485");
   changeMode(1, "Off");
 }
@@ -216,6 +247,8 @@ function redraw(now) {
   if (Math.abs(screen.selected - highlight) < 0.04) highlight = screen.selected;
 
   if (isStartingUp() && now - startUpBegan > START_UP_TIME) finishStartUp();
+
+  if (!isStartingUp() && !slide) warnAboutVoltage();
 
   if (isStartingUp()) {
     pixels.fill(0);
