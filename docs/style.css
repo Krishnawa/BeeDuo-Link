@@ -281,11 +281,58 @@ figcaption b {
   display: block;
   font-size: 17px;
 }
-#side svg {
+
+/* The 3D view that comes apart */
+#exploded {
+  position: relative;
+  height: clamp(460px, 74vh, 680px);
+  border-radius: 14px;
+  background: light-dark(#ebe7da, #55575e);
+  overflow: hidden;
+  cursor: grab;
+}
+#exploded canvas {
   display: block;
-  width: 100%;
-  min-width: 640px;
-  height: auto;
+}
+#exploded span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #1c1a14;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+#exploded span::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: var(--line);
+  border-top: 1.5px solid #1c1a14;
+}
+#exploded.no-3d {
+  display: grid;
+  place-items: center;
+  height: 120px;
+}
+#exploded-controls {
+  align-items: center;
+  margin-top: 14px;
+}
+#take-apart {
+  min-width: 160px;
+}
+#apart {
+  flex: 1 1 180px;
+  max-width: 420px;
+  height: 44px;
+  accent-color: var(--hot);
 }
 
 /* Phone layout */

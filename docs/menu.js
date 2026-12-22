@@ -55,6 +55,9 @@ const MENUS = {
     title: "Settings",
     items: [
       { text: "Brightness", value: settings.brightness, open: "brightness" },
+      { text: "Sounds", value: settings.sound, action: () => {
+        settings.sound = settings.sound === "On" ? "Off" : "On";
+      } },
       { text: "About", open: "about" },
       BACK,
     ],
@@ -113,6 +116,7 @@ const MENUS = {
         action: () => {
           if (mode === port.mode) return goBack();
           wantedMode = mode;
+          playSound("warning");
           openScreen("confirm" + letter);
         },
       })),
@@ -126,6 +130,7 @@ const MENUS = {
       { text: "No, keep " + port.mode, action: () => goBack() },
       { text: "Yes, change", action: () => {
         changeMode(number, wantedMode);
+        playSound("done"); // in sounds.js
         goBack(2);
       } },
     ],
@@ -141,6 +146,7 @@ const MENUS = {
         action: () => {
           if (voltage === port.voltage) return goBack();
           wantedVoltage = voltage;
+          playSound("warning");
           openScreen("confirmVoltage" + letter);
         },
       })),
@@ -154,6 +160,7 @@ const MENUS = {
       { text: "No, keep " + port.voltage, action: () => goBack() },
       { text: "Yes, change", action: () => {
         port.voltage = wantedVoltage;
+        playSound("done");
         goBack(2);
       } },
     ],
