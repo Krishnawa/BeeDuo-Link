@@ -38,6 +38,8 @@ function drawLeftSide() {
     + arrow("M270 231H190") + label(230, 224, "I2C")
     + block(20, 272, 170, 50, "Rotary encoder", "turn and press")
     + arrow("M190 297H270") + label(230, 290, "GPIO")
+    + block(20, 336, 170, 50, "Buzzer", "sounds and alerts")
+    + arrow("M270 361H190") + label(230, 354, "PWM")
     + block(20, 400, 170, 50, "USB-C", "data and charging")
     + twoWayArrow("M190 425H270") + label(230, 418, "USB data")
     + block(270, 30, 160, 440, "ESP32-S3", "runs everything");

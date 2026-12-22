@@ -21,7 +21,7 @@ To put it on a website, upload the `docs` folder and add this where you want the
 <iframe src="docs/index.html?device" title="BeeDuo-Link simulator" width="100%" height="720" style="border:0"></iframe>
 ```
 
-`?device` shows only the device and its help text. Leave it out to show the whole page, including the block diagram and menu map.
+`?device` shows only the device and its help text. Leave it out to show the whole page, including the 3D view, block diagram and menu map.
 
 ## What it will do
 
@@ -29,8 +29,9 @@ To put it on a website, upload the `docs` folder and add this where you want the
 - **Live terminal labels.** The display sits beside the connector and names each terminal for the mode in use.
 - **Packets on the display.** Moving dots show sent and received data, and a packet list shows the contents as hex or text.
 - **One simple knob.** Turn it to move and press it to select. Nothing needs to be held down.
+- **A small buzzer.** It plays short sounds and alerts, and can be turned off.
 - **Three ways to connect.** USB-C, Wi-Fi or Bluetooth LE.
-- **Desktop app.** Windows and Linux first, with a an Android app later.
+- **Desktop app.** Windows and Linux first, with an Android app later.
 - **Small.** The target is about 50 × 40 × 18 mm, including the case and battery.
 
 ## The display screens
@@ -38,6 +39,12 @@ To put it on a website, upload the `docs` folder and add this where you want the
 ![All the display screens: home with one port, home with both ports, main menu, packets, packet options, port setup, choose mode, confirm, choose speed, choose voltage, wireless and settings](docs/images/screens.png)
 
 Press the knob on the home screen to open the menu. Every list ends with Back. These pictures come from the simulator, so you can try each screen yourself.
+
+## What is inside
+
+![The device taken apart: knob, front cover, display, circuit board, battery and back cover](docs/images/exploded-view.png)
+
+On the website this is a 3D view that you can turn around and take apart. It shows an example board with guessed sizes. The real board will replace it once it is designed.
 
 ## The connector
 
@@ -73,6 +80,7 @@ The ESP32-S3 is the main chip. It runs the display, knob, USB and wireless, and 
 | Relays | Connect and protect the UART and RS232 lines |
 | 1.3" OLED, 128 × 64 | Display |
 | Rotary encoder with push button | The knob for the menus |
+| Small buzzer | Sounds and alerts |
 | MCP73832 and ME6217 | Battery charging and the 3.3 V supply |
 | Lithium cell, about 250 mAh | Estimated 1 to 2 hours on Wi-Fi |
 
@@ -103,7 +111,10 @@ The ESP32-S3 is the main chip. It runs the display, knob, USB and wireless, and 
 | `docs/device.js` | What the simulated device knows: ports, settings and sample traffic |
 | `docs/screens.js` | Draws each screen on the display |
 | `docs/menu.js` | Decides what turning and pressing the knob does |
+| `docs/sounds.js` | The buzzer sounds. Change the numbers to make your own |
 | `docs/diagram.js` | Draws the block diagram |
+| `docs/exploded.js` | The 3D view that takes the device apart |
+| `docs/lib/three.js` | [three.js](https://threejs.org), a free library that draws the 3D view. No need to read or change it |
 | `docs/main.js` | Starts everything and handles animation |
 | `docs/font.js` | Letter shapes for the display |
 | `docs/images/` | Pictures used on this page |
