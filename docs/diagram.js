@@ -36,7 +36,7 @@ function drawLeftSide() {
     + twoWayArrow("M190 131H270") + label(230, 124, "Wi-Fi, BLE")
     + block(20, 206, 170, 50, "1.3″ OLED", "128 × 64")
     + arrow("M270 231H190") + label(230, 224, "I2C")
-    + block(20, 272, 170, 50, "Up, OK, Down", "three buttons")
+    + block(20, 272, 170, 50, "Rotary encoder", "turn and press")
     + arrow("M190 297H270") + label(230, 290, "GPIO")
     + block(20, 400, 170, 50, "USB-C", "data and charging")
     + twoWayArrow("M190 425H270") + label(230, 418, "USB data")
@@ -45,11 +45,11 @@ function drawLeftSide() {
 
 function drawPower() {
   return arrow("M105 450V540") + label(115, 500, "5 V", "start")
-    + block(20, 540, 170, 50, "BQ24074", "battery charger")
+    + block(20, 540, 170, 50, "MCP73832", "battery charger")
     + twoWayArrow("M105 590V640")
     + block(20, 640, 170, 50, "Battery", "about 250 mAh")
     + arrow("M190 565H270")
-    + block(270, 540, 160, 50, "TPS63802", "3.3 V supply")
+    + block(270, 540, 160, 50, "ME6217", "3.3 V supply")
     + arrow("M350 540V470") + label(360, 510, "3.3 V", "start")
     + arrow("M430 565H500")
     + `<text x="512" y="570">3.3 V to every other chip</text>`;
@@ -69,7 +69,7 @@ function drawPort(letter) {
 
   const rs485 = twoWayArrow(`M430 ${lineY(114)}H690`)
     + label(560, lineY(114) - 7, "UART and direction")
-    + block(690, blockY(92, 44), 170, 44, "THVD2450", "RS485 transceiver")
+    + block(690, blockY(92, 44), 170, 44, "THVD2410", "RS485 transceiver")
     + twoWayArrow(`M860 ${lineY(114)}H1030`);
 
   const uart = twoWayArrow(`M430 ${lineY(168)}H690`) + label(560, lineY(168) - 7, "UART")
@@ -97,7 +97,7 @@ function drawDiagram() {
 
   document.getElementById("diagram").innerHTML = arrowhead + drawLeftSide()
     + drawPort("A") + drawPort("B")
-    + group("RS232-chip", block(690, 220, 170, 60, "TRS3222E", "RS232, both ports"))
+    + group("RS232-chip", block(690, 220, 170, 60, "SP3232E", "RS232, both ports"))
     + block(1030, 228, 70, 44, "GND", "shared")
     + drawPower();
 }

@@ -71,7 +71,7 @@ function drawHome(now) {
 
   drawBox(0, 54, WIDTH, 1);
   drawText(0, 56, settings.wireless === "Off" ? "USB only" : settings.wireless);
-  drawText(80, 56, "OK=Menu");
+  drawText(68, 56, "Press=Menu");
 }
 
 // With one port on, its details use the full width.
