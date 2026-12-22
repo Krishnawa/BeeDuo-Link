@@ -1,76 +1,104 @@
-# 🐝 BeeDuo System
-### Dual-UART USB to RS232/RS485 Converter with OLED Display
+# 🐝 BeeDuo-Link
 
-**BeeDuo System** is a compact two-board ecosystem built around the **CP2105 Dual UART bridge**, designed for engineers, embedded developers, and field technicians working with serial communication.  
-It provides **USB → RS232/RS485** conversion, protocol switching, and live data monitoring through an onboard **OLED display**.
+**A pocket-sized, battery-powered adapter for UART, RS485, RS232 and CAN FD, with a second port when you need it.**
 
----
+![The BeeDuo-Link simulator, showing the device with its five-terminal connector, display and three buttons](docs/images/simulator.png)
 
-## 🚀 Features
+BeeDuo-Link connects a computer or phone to serial and CAN devices over USB, Wi-Fi or Bluetooth LE. Its small display shows what each terminal is for and what data is moving, so you can set it up and check a connection without opening an app.
 
-### 🟡 **BeeDuo Core (Board 1) — USB Dual UART Module**
-- Powered by **CP2105 Dual UART**
-- Independent **UART0** and **UART1** channels
-- High-speed, stable USB connection
-- Plug-and-play on Windows, Linux, and macOS
-- Compact hardware for development or integration
+> **Status: planning.** The simulator works today. The circuit board, firmware and app have not been built yet, so sizes, parts and battery life below are targets, not measurements.
 
-### 🟡 **BeeDuo Interface (Board 2) — RS232 / RS485 + OLED**
-- Supports **RS232**, **RS485**, or **Dual RS485** mode
-- On-board switching:
-  - **RS232 ↔ RS485**
-  - **Dual RS485** (both UARTs mapped to RS485)
-- **0.96" OLED display** for live monitoring:
-  - Baud rate
-  - Mode status
-  - Data activity
-  - Error indicators
+## Try the simulator
 
----
+The simulator is a web page that behaves like the planned device. Press the three buttons, change the port modes and watch sample packets arrive.
 
-## 🧩 Architecture
+1. Download this repository (**Code → Download ZIP**) and unzip it.
+2. Open `docs/index.html` in your browser. There is nothing to install.
 
-The system is made of **two modular boards**:
+To put it on a website, upload the `docs` folder and add this where you want the device to appear:
 
-1. **BeeDuo Core**  
-   Handles USB communication and provides dual UART signals.
+```html
+<iframe src="docs/index.html?device" title="BeeDuo-Link simulator" width="100%" height="720" style="border:0"></iframe>
+```
 
-2. **BeeDuo Interface**  
-   Converts UART to RS232/RS485 and displays runtime info on the OLED.
+`?device` shows only the device and its help text. Leave it out to show the whole page, including the block diagram and menu map.
 
-Use them together as a complete system or individually for custom projects.
+## What it will do
 
----
+- **One port or two.** Most jobs need only one port, so either port can be turned off. When both are on, any mix works, including CAN on both.
+- **Live terminal labels.** The display sits beside the connector and names each terminal for the mode in use.
+- **Packets on the display.** Moving dots show sent and received data, and a packet list shows the contents as hex or text.
+- **Three simple buttons.** Up, OK and Down. One press does one thing, and nothing needs to be held.
+- **Three ways to connect.** USB-C, Wi-Fi or Bluetooth LE.
+- **Desktop app.** Windows and Linux first, with a phone app later.
+- **Small.** The target is about 50 × 40 × 18 mm, including the case and battery.
 
-## 💡 Why BeeDuo?
+## The connector
 
-- Dual UART flexibility  
-- Protocol switching without rewiring  
-- Real-time OLED diagnostics  
-- Modular field-friendly design  
-- Ideal for testing, debugging, and industrial interfacing  
+Both ports share one connector with five screw terminals. The display shows a dash beside the terminals of a port that is off.
 
----
+| Mode | A1 | A2 | GND | B1 | B2 |
+| --- | --- | --- | --- | --- | --- |
+| UART | TX | RX | GND | TX | RX |
+| RS485 | A+ | B- | GND | A+ | B- |
+| RS232 | TX | RX | GND | TX | RX |
+| CAN / CAN FD | H | L | GND | H | L |
 
-## 📁 Repository Structure
-/BeeDuo_System
-│
-├── BeeDuo_Core/ # CP2105 USB to Dual UART Board
-├── BeeDuo_Interface/ # RS232/RS485 + OLED Display Board
-├── Firmware/ # Display control & mode switching logic
-├── Hardware/ # Schematics, KiCad files, Gerbers
-├── Enclosure/ # 3D-printable enclosure (optional)
-└── Docs/ # Datasheets, pinouts, manuals
+RS232 uses higher voltages than UART. Because the modes share terminals, the design needs protection parts so that choosing the wrong mode does not damage the device.
 
+## How it works
 
----
+![Block diagram of BeeDuo-Link with port A in RS485 mode and port B turned off](docs/images/block-diagram.png)
 
-## 🛠️ Planned Add-Ons
-- UART monitoring and logging tools  
-- Printable protective case  
+The ESP32-S3 is the main chip. It runs the display, buttons, USB and wireless, and passes data to the chip that matches each port's mode. The chips for a port that is off stay switched off, which saves battery.
 
----
+| Part | Job |
+| --- | --- |
+| ESP32-S3-MINI-1 | Main controller with Wi-Fi, Bluetooth LE and USB |
+| MCP2518FD (one per port) | CAN FD controller |
+| TCAN3414 (one per port) | Connects the CAN controller to the CAN wires |
+| THVD2450 (one per port) | Connects to the RS485 wires |
+| TRS3222E (shared) | Converts to RS232 voltages for both ports |
+| UART buffer and relays | Connect and protect the UART and RS232 lines |
+| 1.3" OLED, 128 × 64 | Display |
+| BQ24074 and TPS63802 | Battery charging and the 3.3 V supply |
+| Lithium cell, about 250 mAh | Estimated 1.5 to 2.5 hours on Wi-Fi |
 
-## 📜 License
-MIT License – free to use, modify, and build upon.
+## Wireless and privacy
 
+- **Local mode is the default.** The device uses USB, Bluetooth or its own Wi-Fi network, and sends nothing to the internet.
+- **Internet access is optional.** It stays off until the owner turns it on. The first version is planned to work through a VPN to the owner's home network.
+- **Protection.** Bluetooth pairing and a separate Wi-Fi password for each device are planned, because the device can send data to real equipment.
+
+## Roadmap
+
+- [x] Plan the hardware
+- [x] Build the display and menu simulator
+- [ ] Prototype on an ESP32-S3 development board
+- [ ] Build a simple Windows and Linux app
+- [ ] Test the battery and charging
+- [ ] Design and test the circuit board in KiCad
+- [ ] Finish the firmware, case and user guide
+- [ ] Build the phone app
+
+## What is in this repository
+
+| Path | What it is |
+| --- | --- |
+| `README.md` | This page |
+| `docs/index.html` | The simulator's text and drawings |
+| `docs/style.css` | Colors, sizes and layout |
+| `docs/device.js` | What the simulated device knows: ports, settings and sample traffic |
+| `docs/screens.js` | Draws each screen on the display |
+| `docs/menu.js` | Decides what each button press does |
+| `docs/diagram.js` | Draws the block diagram |
+| `docs/main.js` | Starts everything and handles animation |
+| `docs/font.js` | Letter shapes for the display |
+| `docs/images/` | Pictures used on this page |
+| `Kicad/KiCadoodle` | KiCad symbol and footprint library, linked from [its own repository](https://github.com/Krishnawa/KiCadoodle) |
+
+**New to the code?** Read `device.js` first, then `menu.js`, then `screens.js`. Each file starts with a short note on what it does. For an easy first change, edit the choices in `SPEEDS` in `device.js` and reload the page.
+
+## License
+
+[MIT](LICENSE). You can use, change and share this project.

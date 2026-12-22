@@ -1,0 +1,115 @@
+// device.js: everything the simulated device knows.
+// It holds the two ports, the settings and the sample traffic.
+
+// The modes, and the names of the two terminals in each mode.
+// "Off" is also a mode, because most people use only one port at a time.
+const TERMINAL_LABELS = {
+  UART: ["TX", "RX"],
+  RS485: ["A+", "B-"],
+  RS232: ["TX", "RX"],
+  CAN: ["H", "L"],
+  Off: ["-", "-"],
+};
+const MODES = Object.keys(TERMINAL_LABELS);
+
+// The speeds you can choose in each mode.
+const SPEEDS = {
+  UART: ["9600", "19200", "115200", "921600"],
+  RS485: ["9600", "19200", "115200", "921600"],
+  RS232: ["9600", "19200", "115200", "460800"],
+  CAN: ["250k", "500k", "500k/2M", "500k/5M"],
+  Off: [],
+};
+const DEFAULT_SPEED = { UART: "115200", RS485: "9600", RS232: "9600", CAN: "500k/2M", Off: "" };
+
+// ports[0] is port A and ports[1] is port B. The simulator starts with only A on.
+const ports = [
+  { mode: "RS485", speed: "9600", format: "8N1", terminator: "On", sent: 12, received: 12 },
+  { mode: "Off", speed: "", format: "8N1", terminator: "Off", sent: 0, received: 0 },
+];
+
+const settings = { wireless: "Bluetooth", brightness: "High" };
+
+// The packet list on the display.
+const packetView = { packets: [], showHex: true, paused: false, scroll: 0 };
+
+// The small moving dots on the home screen.
+let dots = [];
+
+function isOn(port) {
+  return port.mode !== "Off";
+}
+
+// RS485 and CAN use both wires together. UART and RS232 use one wire each way.
+function usesWirePair(port) {
+  return port.mode === "RS485" || port.mode === "CAN";
+}
+
+function changeMode(portNumber, newMode) {
+  const port = ports[portNumber];
+  port.mode = newMode;
+  port.speed = DEFAULT_SPEED[newMode];
+  port.terminator = usesWirePair(port) ? "On" : "Off";
+  dots = dots.filter((dot) => dot.port !== portNumber);
+  highlightDiagram(); // in diagram.js
+}
+
+// ---------- Sample traffic ----------
+// The real device would read the ports. Here we make up packets instead.
+
+function addPacket(portNumber, wasSent, bytes, canId) {
+  const now = performance.now();
+  if (wasSent) ports[portNumber].sent++;
+  else ports[portNumber].received++;
+
+  // Three dots per packet, one shortly after the other.
+  dots = dots.filter((dot) => now - dot.start < 900);
+  for (let i = 0; i < 3; i++) {
+    dots.push({ port: portNumber, wasSent, start: now + i * 160 });
+  }
+
+  if (!packetView.paused) {
+    packetView.packets.unshift({ port: portNumber, wasSent, bytes, canId });
+    packetView.packets.length = Math.min(packetView.packets.length, 60);
+  }
+}
+
+function textToBytes(text) {
+  return [...text].map((letter) => letter.charCodeAt(0));
+}
+
+// Modbus messages end with two check bytes, so the receiver can spot errors.
+function addModbusCheck(bytes) {
+  let check = 0xffff;
+  for (const byte of bytes) {
+    check ^= byte;
+    for (let bit = 0; bit < 8; bit++) {
+      check = check & 1 ? (check >> 1) ^ 0xa001 : check >> 1;
+    }
+  }
+  return [...bytes, check & 255, check >> 8];
+}
+
+let step = 0;
+
+// A port sends a question and then gets a reply. If both ports are on, they take turns.
+function makeSampleTraffic() {
+  const portsInUse = [0, 1].filter((number) => isOn(ports[number]));
+  if (portsInUse.length === 0) return;
+  const portNumber = portsInUse[(step >> 1) % portsInUse.length];
+  const isQuestion = step % 2 === 0;
+  const mode = ports[portNumber].mode;
+
+  if (mode === "CAN") {
+    const bytes = [step & 255, 16 + (step % 9), 0x7f, (step * 7) & 255];
+    if (step % 3 === 0) addPacket(portNumber, true, bytes, "7E0");
+    else addPacket(portNumber, false, bytes, "1A" + (step % 8));
+  } else if (mode === "RS485") {
+    if (isQuestion) addPacket(portNumber, true, addModbusCheck([1, 3, 0, 0, 0, 1]));
+    else addPacket(portNumber, false, addModbusCheck([1, 3, 2, 0, 200 + (step % 20)]));
+  } else {
+    if (isQuestion) addPacket(portNumber, true, textToBytes("READ"));
+    else addPacket(portNumber, false, textToBytes("T=24." + (step % 10)));
+  }
+  step++;
+}
