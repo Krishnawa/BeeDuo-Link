@@ -191,6 +191,25 @@ button:focus-visible {
   border-color: var(--hot);
   color: var(--bg);
 }
+/* The lists where you pick what is connected to each port */
+#wired {
+  margin-top: 14px;
+  gap: 10px 20px;
+}
+#wired label {
+  font-weight: 600;
+}
+#wired select {
+  display: block;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  background: #fff;
+  color: #1c1a14;
+  font: inherit;
+}
 small {
   font-size: 14px;
 }
