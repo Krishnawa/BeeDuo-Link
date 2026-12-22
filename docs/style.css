@@ -91,7 +91,7 @@ button:focus-visible {
   height: auto;
 }
 
-/* The screen and buttons are placed on top of the device drawing */
+/* The screen and knob are placed on top of the device drawing */
 #display {
   position: absolute;
   left: 13.225%;
@@ -102,34 +102,62 @@ button:focus-visible {
   background: #050708;
   touch-action: manipulation;
 }
-.round-button {
+#knob {
   position: absolute;
-  top: 69.6%;
-  width: 19%;
-  height: 11.2%;
+  left: 33.75%;
+  top: 70%;
+  width: 32.5%;
+  height: 19.1%;
   border: 0;
   border-radius: 50%;
   background: #f3f1ea;
   color: #1c1a14;
-  box-shadow: 0 4px 0 #a9a596;
-  display: grid;
-  place-items: center;
-  font-size: clamp(14px, 2vw, 18px);
+  box-shadow:
+    0 5px 0 #a9a596,
+    inset 0 0 0 7px #dcd8ca;
+  font-size: clamp(15px, 2vw, 18px);
   touch-action: manipulation;
 }
-.round-button:active,
-.round-button.pressed {
+/* The mark on the knob, which moves when the knob turns */
+#knob::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: linear-gradient(#e0523a, #e0523a) top / 5px 16px no-repeat;
+  transform: rotate(var(--angle, 0deg));
+  transition: transform 0.12s;
+}
+#knob.pressed,
+#knob:active {
   transform: translateY(3px);
-  box-shadow: 0 1px 0 #a9a596;
+  box-shadow:
+    0 2px 0 #a9a596,
+    inset 0 0 0 7px #dcd8ca;
 }
-#up {
-  left: 14.5%;
+/* The arrows are only for the simulator. The real device has just the knob. */
+.turn {
+  position: absolute;
+  top: 74.5%;
+  width: 17%;
+  height: 10%;
+  border: 2px solid #8b8e98;
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  padding: 0;
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1;
+  touch-action: manipulation;
 }
-#ok {
-  left: 40.5%;
+.turn:active {
+  background: #454852;
 }
-#down {
-  left: 66.5%;
+#turn-left {
+  left: 9%;
+}
+#turn-right {
+  left: 74%;
 }
 
 /* The black box that explains the current screen */
