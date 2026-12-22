@@ -1,0 +1,192 @@
+"""Uses the real window the way a person would, with the simulated device."""
+
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # no screen needed
+
+import time
+
+import pytest
+from PySide6.QtCore import QStandardPaths, Qt
+from PySide6.QtWidgets import QApplication
+
+from beeduo.device_protocol import PortSettings
+from beeduo.frames import CanFrame
+from beeduo.ui.widgets import Banner, guarded
+from beeduo.ui.window import MainWindow
+
+DBC = '''VERSION ""
+NS_ :
+BS_:
+BU_: ECU
+BO_ 773 DriveStatus: 1 ECU
+ SG_ DriveState : 0|8@1+ (1,0) [0|255] "" ECU
+BO_ 2364539904 MyEngine: 8 ECU
+ SG_ MySpeed : 24|16@1+ (0.125,0) [0|8031] "rpm" ECU
+'''.replace("773", str(0x705))
+
+
+def wait(condition, seconds=6):
+    end = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < end, "Waited too long"
+        QApplication.processEvents()
+        time.sleep(0.005)
+
+
+def cells(table):
+    return [[table.item(r, c).text() if table.item(r, c) else "" for c in range(table.columnCount())]
+            for r in range(table.rowCount())]
+
+
+def press(function):
+    """Press a button: problems go to the banner, as they do in the app."""
+    guarded(function)()
+
+
+@pytest.fixture
+def window():
+    QStandardPaths.setTestModeEnabled(True)  # do not touch the user's own saved messages
+    app = QApplication.instance() or QApplication([])
+    w = MainWindow()
+    w.send.messages.clear()
+    w.show()
+    press(w.bar.connect_or_disconnect)
+    wait(lambda: w.session.settings["B"].is_can and w.session.settings["A"].is_can)
+    yield w
+    w.close()
+    app.processEvents()
+
+
+def allow(w):
+    for port in "AB":
+        w.session.allow_sending(port, True)
+    wait(lambda: not any(w.session.settings[p].listen_only for p in "AB"))
+
+
+def test_trace_names_every_protocol(window):
+    w = window
+    wait(lambda: any("DM1" in e.name and "SPN 110" in e.meaning for e in w.trace.model.entries))
+    wait(lambda: any(e.name == "Heartbeat from node 5" for e in w.trace.model.entries))
+    w.trace.how.setCurrentIndex(1)
+    wait(lambda: w.trace.model.rowCount() > 5)
+    w.trace.filter_box.setText("0CF004xx")
+    press(w.trace.apply_filter)
+    w.trace.model.clear()
+    wait(lambda: len(w.trace.model.entries) > 5)
+    assert {e.frame.id for e in w.trace.model.entries} == {0x0CF00400}
+    w.trace.filter_box.setText("hello")
+    press(w.trace.apply_filter)
+    assert not Banner.current.isHidden()
+
+
+def test_nothing_is_sent_until_allowed(window):
+    w = window
+    for action in (w.j1939.ask, w.canopen.read, w.diagnostics.ask, w.send.send_selected):
+        Banner.current.hide()
+        press((lambda: action(b"\x03")) if action == w.diagnostics.ask else action)
+        assert not Banner.current.isHidden()
+    end = time.monotonic() + 0.5
+    wait(lambda: time.monotonic() > end)
+    assert not any(e.frame.sent for e in w.trace.model.entries)
+
+
+def test_j1939_tab(window):
+    w = window
+    allow(w)
+    w.tabs.setCurrentWidget(w.j1939)
+    w.j1939.to.setText("00")
+    press(w.j1939.ask)  # the VIN is a long message, so both sides must take turns
+    wait(lambda: any("BEEDU0SIMTRUCK001" in r[5] for r in cells(w.j1939.answers)))
+    wait(lambda: len(cells(w.j1939.fault_table)) == 2)
+    wait(lambda: cells(w.j1939.device_table))
+    press(w.j1939.clear_faults)
+    wait(lambda: not cells(w.j1939.fault_table))
+
+
+def test_canopen_tab(window):
+    w = window
+    allow(w)
+    w.tabs.setCurrentWidget(w.canopen)
+    press(w.canopen.send_command)
+    wait(lambda: ["5", "operational"] in [r[:2] for r in cells(w.canopen.node_table)])
+    w.canopen.entry.setCurrentText("Device name")
+    press(w.canopen.read)
+    wait(lambda: any(r[5] == "BeeDuo simulated motor drive" for r in cells(w.canopen.results)))
+    w.canopen.value.setText("01")
+    press(w.canopen.write)
+    wait(lambda: any("only be read" in r[3] for r in cells(w.canopen.results)))
+
+
+def test_diagnostics_tab(window):
+    w = window
+    allow(w)
+    d = w.diagnostics
+    for request, everyone in [(b"\x03", True), (b"\x09\x02", True), (b"\x22\xF1\x90", False)]:
+        press(lambda: d.ask(request, everyone))
+    wait(lambda: "22 F1 90" in d.log.toPlainText())
+    text = d.log.toPlainText()
+    assert "P0301, P0117" in text and text.count("BEEDU0SIMCAR00001") == 2
+    d.live.click()
+    wait(lambda: any(r[0] == "Engine speed" and r[1] for r in cells(d.live_table)))
+    wait(lambda: any(r[0] == "Control module voltage" for r in cells(d.live_table)))
+
+
+def test_send_and_repeat(window):
+    w = window
+    allow(w)
+    press(w.send.form.frame)
+    w.send.every.setText("20")
+    press(w.send.add)
+    w.send.table.item(0, 0).setCheckState(Qt.CheckState.Checked)
+    wait(lambda: sum(e.frame.sent for e in w.trace.model.entries) > 10)
+    w.session.allow_sending("A", False)
+    wait(lambda: not w.send.messages[0].on)  # switching sending off stops the repeating
+    assert "stopped" in Banner.current.text()
+
+
+def test_simulated_devices_and_replay(window):
+    w = window
+    allow(w)
+    tick = next(t for t in w.simulate.findChildren(type(w.simulate.repeat)) if "Motor" in t.text())
+    tick.click()
+    wait(lambda: any(e.frame.sent and e.frame.id == 0x705 for e in w.trace.model.entries))
+    w.simulate.recording = [CanFrame(0x321, b"\x01", time=5.0), CanFrame(0x322, b"\x02", time=5.2)]
+    press(w.simulate.play)
+    wait(lambda: any(e.frame.id == 0x322 for e in w.trace.model.entries))
+    a, b = [next(e.frame.time for e in w.trace.model.entries if e.frame.id == i) for i in (0x321, 0x322)]
+    assert b - a == pytest.approx(0.2, abs=0.05)
+    w.session.disconnect()
+    wait(lambda: not tick.isChecked())
+
+
+def test_dbc_file_and_recording(window, tmp_path):
+    w = window
+    dbc = tmp_path / "names.dbc"
+    dbc.write_text(DBC)
+    w.signals.load(str(dbc))
+    wait(lambda: any(e.name == "MyEngine" and "MySpeed" in e.meaning for e in w.trace.model.entries))
+    w.tabs.setCurrentWidget(w.signals)
+    wait(lambda: any(r[2] == "MySpeed" for r in cells(w.signals.table)))
+    path = tmp_path / "trip.asc"
+    from beeduo import logfile
+    logfile.save(str(path), [e.frame for e in w.trace.model.entries])
+    w.trace.pause.setChecked(True)
+    w.trace.show_recording(str(path))
+    assert any(e.name == "MyEngine" for e in w.trace.model.entries)
+
+
+def test_serial_tab(window):
+    w = window
+    w.session.set_port("A", PortSettings("RS485", 9600))
+    w.session.set_port("B", PortSettings("UART", 115200))
+    wait(lambda: w.session.settings["A"].mode == "RS485" and w.session.settings["B"].mode == "UART")
+    allow(w)
+    press(w.serial.ask_modbus)
+    wait(lambda: "values: 215, 480, 1013" in w.serial.output.toPlainText())
+    w.serial.port.setCurrentText("B")
+    w.serial.view_as.setCurrentText("Text")
+    w.serial.input.setText("hello")
+    press(w.serial.send)
+    wait(lambda: "You said: hello" in w.serial.output.toPlainText())
+    wait(lambda: "temperature=" in w.serial.output.toPlainText())

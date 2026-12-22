@@ -6,7 +6,7 @@
 
 BeeDuo-Link connects a computer or phone to serial and CAN devices over USB, Wi-Fi or Bluetooth LE. Its small display shows what each terminal is for and what data is moving, so you can set it up and check a connection without opening an app.
 
-> **Status: planning.** The simulator works today. The circuit board, firmware and app have not been built yet, so sizes, parts and battery life below are targets, not measurements.
+> **Status: planning.** The simulator and the first desktop app work today, without hardware. The circuit board and firmware have not been built yet, so sizes, parts and battery life below are targets, not measurements.
 
 ## Try the simulator
 
@@ -22,6 +22,12 @@ To put it on a website, upload the `docs` folder and add this where you want the
 ```
 
 `?device` shows only the device and its help text. Leave it out to show the whole page, including the 3D view, block diagram and menu map.
+
+## Try the desktop app
+
+![The BeeDuo-Link Analyzer showing live CAN messages explained in plain words](docs/images/app-trace.png)
+
+The BeeDuo-Link Analyzer runs on Windows and Linux. It shows, sends and simulates CAN, CAN FD, J1939, CANopen, OBD-II and UDS messages, and it is a terminal for UART, RS232, RS485 and Modbus. Until the hardware exists, it connects to a simulated device. [How to start it](app/README.md).
 
 ## What it will do
 
@@ -97,7 +103,8 @@ The ESP32-S3 is the main chip. It runs the display, knob, USB and wireless, and 
 - [x] Plan the hardware
 - [x] Build the display and menu simulator
 - [ ] Prototype on an ESP32-S3 development board
-- [ ] Build a simple Windows and Linux app
+- [x] Build a first Windows and Linux app that works with a simulated device
+- [ ] Test the app with the real device over USB, Wi-Fi and Bluetooth
 - [ ] Test the battery and charging
 - [ ] Design and test the circuit board in KiCad
 - [ ] Finish the firmware, case and user guide
@@ -108,6 +115,8 @@ The ESP32-S3 is the main chip. It runs the display, knob, USB and wireless, and 
 | Path | What it is |
 | --- | --- |
 | `README.md` | This page |
+| `app/` | The Windows and Linux app. Its [README](app/README.md) explains every file |
+| `.github/workflows/app.yml` | Tests and builds the app on GitHub |
 | `docs/index.html` | The simulator's text and drawings |
 | `docs/style.css` | Colors, sizes and layout |
 | `docs/device.js` | What the simulated device knows: ports, settings and sample traffic |

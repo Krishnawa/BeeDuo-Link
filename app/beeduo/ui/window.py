@@ -1,0 +1,122 @@
+"""window.py: the main window. It creates the tabs and hands every message to them."""
+
+from dataclasses import dataclass
+
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
+
+from ..explain import Explainer
+from ..frames import CanFrame
+from ..session import Session
+from ..signals import SignalDatabase
+from .canopen_tab import CanopenTab
+from .connect_bar import ConnectBar
+from .diagnostics_tab import DiagnosticsTab
+from .j1939_tab import J1939Tab
+from .send_tab import SendTab
+from .serial_tab import SerialTab
+from .signals_tab import SignalsTab
+from .simulate_tab import SimulateTab
+from .trace_tab import TraceTab
+from .widgets import Banner
+
+STYLE = """
+QWidget#window { background: palette(window); }
+QLabel#title { font-weight: bold; }
+QLabel#banner { background: #ffe08a; color: #1c1a14; padding: 8px; border-radius: 4px; }
+QPushButton#main { background: #ffc42e; color: #1c1a14; font-weight: bold; padding: 5px 18px;
+                   border: 1px solid #b98500; border-radius: 4px; }
+"""
+
+
+@dataclass
+class Entry:
+    """A CAN message together with its explanation."""
+    frame: CanFrame
+    name: str
+    meaning: str
+    signals: list
+
+
+class MainWindow(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("window")
+        self.setWindowTitle("BeeDuo-Link Analyzer")
+        self.setStyleSheet(STYLE)
+        self.resize(1280, 800)
+        self.session = Session()
+        self.database = SignalDatabase()
+        self.explainers = {"A": Explainer(), "B": Explainer()}
+        banner = Banner()
+        self.bar = ConnectBar(self.session)
+        for name, port_row in self.bar.ports.items():
+            port_row.protocol.currentTextChanged.connect(
+                lambda text, e=self.explainers[name]: setattr(e, "protocol", text))
+
+        self.trace = TraceTab(self.session, self.explain_recording)
+        self.signals = SignalsTab(self.database)
+        self.j1939 = J1939Tab(self.session)
+        self.canopen = CanopenTab(self.session)
+        self.diagnostics = DiagnosticsTab(self.session)
+        self.send = SendTab(self.session)
+        self.simulate = SimulateTab(self.session)
+        self.serial = SerialTab(self.session)
+        self.tabs = QTabWidget()
+        for title, tab in [("Trace", self.trace), ("Values", self.signals), ("Send", self.send),
+                           ("J1939", self.j1939), ("CANopen", self.canopen),
+                           ("OBD-II / UDS", self.diagnostics), ("Simulate", self.simulate),
+                           ("Serial", self.serial)]:
+            self.tabs.addTab(tab, title)
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.bar)
+        layout.addWidget(banner)
+        layout.addWidget(self.tabs, 1)
+
+        self.session.on_frame.append(self.frame_arrived)
+        self.timers = []
+        self.every(10, self.session.poll)   # handle what came in
+        self.every(100, self.refresh)       # update the screen
+        self.every(1000, self.each_second)
+
+    def every(self, milliseconds, function):
+        timer = QTimer(self)
+        timer.timeout.connect(function)
+        timer.start(milliseconds)
+        self.timers.append(timer)
+
+    def make_entry(self, frame, explainers):
+        name, meaning, whole = explainers[frame.port].explain(frame)
+        name_in_file, signals = self.database.read(frame, whole)
+        if name_in_file:
+            name = name_in_file
+            meaning = ", ".join(f"{n} = {v:.5g} {u}" if isinstance(v, float) else f"{n} = {v} {u}"
+                                for n, v, u in signals)
+        return Entry(frame, name, meaning, signals)
+
+    def frame_arrived(self, frame):
+        entry = self.make_entry(frame, self.explainers)
+        self.bar.ports[frame.port].count(frame)
+        self.trace.add(entry)
+        if entry.signals:
+            self.signals.add(entry)
+
+    def explain_recording(self, frames):
+        """Explain messages from a file, without mixing them up with live ones."""
+        explainers = {"A": Explainer(), "B": Explainer()}
+        for name, explainer in explainers.items():
+            explainer.protocol = self.explainers[name].protocol
+        return [self.make_entry(frame, explainers) for frame in frames]
+
+    def refresh(self):
+        for tab in (self.trace, self.signals, self.j1939, self.canopen, self.serial):
+            if tab in (self.trace, self.serial) or tab.isVisible():
+                tab.refresh()
+
+    def each_second(self):
+        for port_row in self.bar.ports.values():
+            port_row.show_load()
+
+    def closeEvent(self, event):
+        self.session.disconnect()
+        event.accept()

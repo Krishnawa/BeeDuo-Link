@@ -1,0 +1,8 @@
+# Extra libraries that are only needed to test the app or build the .exe.
+-r requirements.txt
+pytest
+pyinstaller
+canopen                   # independent CANopen library, to check ours against
+can-j1939                 # independent J1939 library, to check ours against
+can-isotp                 # independent ISO-TP library, to check ours against
+pywin32; sys_platform == "win32"   # can-j1939 needs it on Windows
