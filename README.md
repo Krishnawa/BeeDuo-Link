@@ -10,7 +10,7 @@ BeeDuo-Link connects a computer or phone to serial and CAN devices over USB, Wi-
 
 ## Try the simulator
 
-The simulator is a web page that behaves like the planned device. Turn and press the knob, change the port modes and watch sample packets arrive.
+The simulator is a web page that behaves like the planned device. Turn and press the knob, change the port modes and watch sample packets arrive. To see the voltage check, set port A to UART and connect it to a 3.3 V board.
 
 1. Download this repository (**Code → Download ZIP**) and unzip it.
 2. Open `docs/index.html` in your browser. There is nothing to install.
@@ -18,7 +18,7 @@ The simulator is a web page that behaves like the planned device. Turn and press
 To put it on a website, upload the `docs` folder and add this where you want the device to appear:
 
 ```html
-<iframe src="docs/index.html?device" title="BeeDuo-Link simulator" width="100%" height="720" style="border:0"></iframe>
+<iframe src="docs/index.html?device" title="BeeDuo-Link simulator" width="100%" height="760" style="border:0"></iframe>
 ```
 
 `?device` shows only the device and its help text. Leave it out to show the whole page, including the 3D view, block diagram and menu map.
@@ -29,14 +29,15 @@ To put it on a website, upload the `docs` folder and add this where you want the
 - **Live terminal labels.** The display sits beside the connector and names each terminal for the mode in use.
 - **Packets on the display.** Moving dots show sent and received data, and a packet list shows the contents as hex or text.
 - **One simple knob.** Turn it to move and press it to select. Nothing needs to be held down.
-- **A small buzzer.** It plays short sounds and alerts, and can be turned off.
+- **A small buzzer.** It plays short sounds and alerts, with a volume setting.
+- **Voltage check.** The device measures the wires before it connects a UART or RS232 port. If the voltage is not safe for that mode, the port stays disconnected and a warning appears.
 - **Three ways to connect.** USB-C, Wi-Fi or Bluetooth LE.
 - **Desktop app.** Windows and Linux first, with an Android app later.
 - **Small.** The target is about 50 × 40 × 18 mm, including the case and battery.
 
 ## The display screens
 
-![All the display screens: home with one port, home with both ports, main menu, packets, packet options, port setup, choose mode, confirm, choose speed, choose voltage, wireless and settings](docs/images/screens.png)
+![All the display screens: home with one port, home with both ports, main menu, packets, packet options, port setup, choose mode, confirm, choose speed, choose voltage, wireless, settings, volume and voltage warning](docs/images/screens.png)
 
 Press the knob on the home screen to open the menu. Every list ends with Back. These pictures come from the simulator, so you can try each screen yourself.
 
@@ -75,6 +76,7 @@ The ESP32-S3 is the main chip. It runs the display, knob, USB and wireless, and 
 | THVD2410 (one per port) | Connects to the RS485 wires |
 | SP3232E (shared) | Converts to RS232 voltages for both ports |
 | TXU0202 (one per port) | Shifts UART signals to the voltage you choose |
+| ADS1015 | Measures the terminal voltage before a port connects |
 | TLV9062 | Makes the chosen voltage for each port |
 | TPS60150 | 5 V supply for the voltage setting |
 | Relays | Connect and protect the UART and RS232 lines |

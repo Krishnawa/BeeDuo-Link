@@ -8,16 +8,17 @@ const SOUNDS = {
   press: [[1500, 25], [2100, 35]],
   warning: [[1200, 90], [900, 140]],
   done: [[1050, 70], [1320, 70], [1570, 120]],
+  alarm: [[2400, 120], [1500, 120], [2400, 120], [1500, 120], [2400, 180]],
   startUp: [[780, 90], [1050, 90], [1320, 90], [1570, 200]],
 };
 
-const VOLUME = 0.04; // from 0 to 1
+const VOLUMES = { Off: 0, Low: 0.01, Medium: 0.04, High: 0.14 }; // from 0 to 1
 
 let audio = null; // browsers only allow sound after you click or press a key
 let playing = []; // the notes of the latest sound
 
 function playSound(name) {
-  if (settings.sound === "Off" || !window.AudioContext) return;
+  if (settings.volume === "Off" || !window.AudioContext) return;
   audio = audio || new AudioContext();
   audio.resume();
 
@@ -31,7 +32,7 @@ function playSound(name) {
     const volume = audio.createGain();
     note.type = "square"; // a buzzer only switches on and off, which sounds like this
     note.frequency.value = pitch;
-    volume.gain.value = VOLUME;
+    volume.gain.value = VOLUMES[settings.volume];
     note.connect(volume).connect(audio.destination);
     note.start(start);
     start += length / 1000;
