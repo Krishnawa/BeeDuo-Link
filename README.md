@@ -33,6 +33,12 @@ To put it on a website, upload the `docs` folder and add this where you want the
 - **Desktop app.** Windows and Linux first, with a phone app later.
 - **Small.** The target is about 50 × 40 × 18 mm, including the case and battery.
 
+## The display screens
+
+![All the display screens: home with one port, home with both ports, main menu, packets, packet options, port setup, choose mode, confirm, choose speed, wireless and settings](docs/images/screens.png)
+
+Press OK on the home screen to open the menu. Every list ends with Back. These pictures come from the simulator, so you can try each screen yourself.
+
 ## The connector
 
 Both ports share one connector with five screw terminals. The display shows a dash beside the terminals of a port that is off.
