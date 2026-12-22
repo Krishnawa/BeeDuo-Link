@@ -1,0 +1,105 @@
+# BeeDuo-Link Analyzer
+
+A CAN and serial analyzer for Windows and Linux. It works today with a simulated device, so you can try everything before the BeeDuo-Link hardware exists.
+
+![The Trace tab, with live J1939 and CANopen messages explained in plain words](../docs/images/app-trace.png)
+
+## Start the app
+
+**The easy way:** on GitHub, open **Actions**, choose the newest green **Desktop app** run, and download the Windows or Linux file under **Artifacts**. Unzip it and start it. You need to be signed in to GitHub. Windows may warn about an unknown program, because the file is not signed.
+
+**From the code:** install [Python](https://www.python.org/downloads/) 3.10 or newer, open a terminal in this `app` folder, then type:
+
+```
+python -m venv .venv
+.venv\Scripts\activate            (Windows)
+source .venv/bin/activate         (Linux)
+pip install -r requirements.txt
+python main.py
+```
+
+Then press **Connect**. "Simulated device" is already chosen. Port A has a pretend truck engine, and port B has a pretend motor and car computer.
+
+## What each tab does
+
+| Tab | What you can do | Similar to |
+| --- | --- | --- |
+| Trace | See every message with its meaning, or the latest one of each ID. Filter, save and open recordings | CANalyzer, PCAN-View |
+| Values | See named values such as engine speed, with a graph. Open DBC files for your own names | CANalyzer, SavvyCAN |
+| Send | Send a message once or on repeat, and keep a list of saved commands | PCAN-View, CANalyzer |
+| J1939 | Send a PGN, ask for one, and see devices and active faults. Long messages work both ways | CANalyzer's J1939 option |
+| CANopen | See nodes, start and stop them, and read or write their settings | CANopen setup tools |
+| OBD-II / UDS | Read and clear fault codes, read the VIN and live values, or send any request | Diagnostic testers |
+| Simulate | Stand in for a missing device, reply automatically, and play recordings back | CANoe, BUSMASTER |
+| Serial | Send and receive on UART, RS232 and RS485, with help for Modbus RTU | PuTTY, Modbus tools |
+
+The ideas come from those tools. None of their code was copied.
+
+Recordings use the same file formats as other tools: `.asc` and `.blf` (Vector), `.trc` (PEAK), `.log` (Linux candump and SavvyCAN) and `.csv`.
+
+## Staying safe
+
+Every port starts in listen-only mode. Nothing is sent until you tick **Allow sending** for that port, and it turns off again when you change the port or disconnect. **A CAN command can move or stop real machinery**, so practise on the simulated device first. Leave the terminator off on a vehicle that already has its own.
+
+## Ways to connect
+
+| Choice | For | Tested so far |
+| --- | --- | --- |
+| Simulated device | Learning and trying the app | Yes |
+| USB | BeeDuo-Link with a cable | With a simulated device on a pretend USB port |
+| Wi-Fi | BeeDuo-Link over the network | With a simulated device over a real network connection |
+| Bluetooth | BeeDuo-Link nearby | Only with a stand-in for the Bluetooth radio |
+| Other CAN adapter | Vector VN1610, PEAK, Kvaser, CANable and Linux SocketCAN, through [python-can](https://python-can.readthedocs.io) | With python-can's pretend adapter, not real ones |
+| Other serial adapter | Any COM port, such as a USB-to-RS485 cable | With a pretend port |
+
+To try the Wi-Fi choice, run `python -m beeduo.simulator` in a second terminal, then connect to `127.0.0.1:3333`.
+
+Other adapters need their maker's driver. A NEXIQ adapter does not work with this app, because it uses a different kind of driver (RP1210).
+
+## What it cannot do
+
+- **LIN, K-Line, J1850 and FlexRay** need extra chips that BeeDuo-Link does not have.
+- **Vector's own programs** do not work with BeeDuo-Link. They need Vector's hardware.
+- **Bluetooth** is much slower than USB. Use USB for a busy CAN bus, or tick "Filter in the device".
+- **Very fast answers:** some long messages need an answer within a fraction of a second. Over Bluetooth that may fail until the device handles it by itself.
+- The J1939 names cover common messages only. The full list is sold by SAE, so open a DBC file for others.
+
+## What each file does
+
+New to the code? Read them in this order.
+
+| File | What it does |
+| --- | --- |
+| `main.py` | Starts the app |
+| `beeduo/frames.py` | Describes one CAN message |
+| `beeduo/session.py` | Connects everything, and decides if sending is allowed |
+| `beeduo/links.py` | USB, Wi-Fi, Bluetooth and other adapters |
+| `beeduo/device_protocol.py` | The language between the app and the device. **The firmware must follow this file** |
+| `beeduo/simulator.py` | The pretend BeeDuo-Link |
+| `beeduo/nodes.py` | The pretend truck engine, motor and car computer |
+| `beeduo/j1939.py` | J1939, for trucks and heavy machines |
+| `beeduo/canopen.py` | CANopen, for factory machines |
+| `beeduo/isotp.py` | Cuts long car-diagnostic messages into pieces and joins them |
+| `beeduo/uds.py` | UDS and OBD-II, for car diagnostics |
+| `beeduo/modbus.py` | Modbus RTU, for RS485 |
+| `beeduo/explain.py` | Gives each message a name and a meaning |
+| `beeduo/signals.py` | Named values, and DBC files |
+| `beeduo/simulation.py` | Repeated messages, automatic replies and playback |
+| `beeduo/logfile.py` | Saves and opens recordings |
+| `beeduo/ui/window.py` | The main window |
+| `beeduo/ui/connect_bar.py` | The top part, with the connection and port settings |
+| `beeduo/ui/..._tab.py` | One file for each tab |
+| `beeduo/ui/widgets.py` | Small parts that all tabs share |
+| `tests/` | Checks that everything works |
+| `build.py` | Makes the single program file |
+
+An easy first change: add a message to `PGN_NAMES` in `j1939.py`, then start the app again.
+
+## Run the tests
+
+```
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+J1939, CANopen and ISO-TP are also checked against independent free libraries, so our code is not only tested against itself. GitHub runs all tests on Windows and Linux after every change to the app.

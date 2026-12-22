@@ -1,0 +1,6 @@
+# Free libraries the app uses. Install them all with:  pip install -r requirements.txt
+PySide6-Essentials>=6.7   # windows, buttons and tables
+pyserial>=3.5             # USB and COM ports
+bleak>=0.22               # Bluetooth LE
+python-can>=4.7           # other CAN adapters, and log files
+cantools>=39              # DBC files (names for CAN signals)
