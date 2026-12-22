@@ -32,7 +32,7 @@ function group(name, content) {
 function drawLeftSide() {
   return block(20, 40, 170, 50, "Desktop app", "Windows and Linux")
     + twoWayArrow("M190 65H270") + label(230, 58, "Wi-Fi, BLE")
-    + block(20, 106, 170, 50, "Phone app", "later")
+    + block(20, 106, 170, 50, "Android app", "later")
     + twoWayArrow("M190 131H270") + label(230, 124, "Wi-Fi, BLE")
     + block(20, 206, 170, 50, "1.3″ OLED", "128 × 64")
     + arrow("M270 231H190") + label(230, 224, "I2C")
@@ -64,7 +64,7 @@ function drawPort(letter) {
   const can = twoWayArrow(`M430 ${lineY(60)}H500`) + label(465, lineY(60) - 7, "SPI")
     + block(500, blockY(38, 44), 140, 44, "MCP2518FD", "CAN FD controller")
     + twoWayArrow(`M640 ${lineY(60)}H690`)
-    + block(690, blockY(38, 44), 170, 44, "TCAN3414", "CAN transceiver")
+    + block(690, blockY(38, 44), 170, 44, "TCAN3413", "CAN transceiver")
     + twoWayArrow(`M860 ${lineY(60)}H1030`);
 
   const rs485 = twoWayArrow(`M430 ${lineY(114)}H690`)
@@ -73,7 +73,7 @@ function drawPort(letter) {
     + twoWayArrow(`M860 ${lineY(114)}H1030`);
 
   const uart = twoWayArrow(`M430 ${lineY(168)}H690`) + label(560, lineY(168) - 7, "UART")
-    + block(690, blockY(146, 44), 170, 44, "UART buffer", "3.3 V, 5 V tolerant")
+    + block(690, blockY(146, 44), 170, 44, "TXU0202", "UART level shifter")
     + twoWayArrow(`M860 ${lineY(168)}H900`);
 
   const rs232 = twoWayArrow(`M430 ${lineY(236)}H690`)

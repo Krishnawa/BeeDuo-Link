@@ -22,10 +22,15 @@ const SPEEDS = {
 };
 const DEFAULT_SPEED = { UART: "115200", RS485: "9600", RS232: "9600", CAN: "500k/2M", Off: "" };
 
+// The signal voltages you can choose for UART. A port starts at the lowest of the common
+// ones, so it cannot damage a 1.8 V board before you have picked the right voltage.
+const VOLTAGES = ["1.2 V", "1.8 V", "2.5 V", "3.3 V", "5 V"];
+const SAFE_VOLTAGE = "1.8 V";
+
 // ports[0] is port A and ports[1] is port B. The simulator starts with only A on.
 const ports = [
-  { mode: "RS485", speed: "9600", format: "8N1", terminator: "On", sent: 12, received: 12 },
-  { mode: "Off", speed: "", format: "8N1", terminator: "Off", sent: 0, received: 0 },
+  { mode: "RS485", speed: "9600", format: "8N1", voltage: SAFE_VOLTAGE, terminator: "On", sent: 12, received: 12 },
+  { mode: "Off", speed: "", format: "8N1", voltage: SAFE_VOLTAGE, terminator: "Off", sent: 0, received: 0 },
 ];
 
 const settings = { wireless: "Bluetooth", brightness: "High" };
@@ -49,6 +54,7 @@ function changeMode(portNumber, newMode) {
   const port = ports[portNumber];
   port.mode = newMode;
   port.speed = DEFAULT_SPEED[newMode];
+  port.voltage = SAFE_VOLTAGE;
   port.terminator = usesWirePair(port) ? "On" : "Off";
   dots = dots.filter((dot) => dot.port !== portNumber);
   highlightDiagram(); // in diagram.js

@@ -79,6 +79,8 @@ const HELP = {
   port: ["Port setup", "Only settings that apply to the chosen mode appear."],
   mode: ["Choose a mode", "The star marks the current mode. Choose Off for a port you are not using."],
   confirm: ["Confirm the change", "The first choice is No, so an accidental press changes nothing."],
+  voltage: ["Choose the voltage", "Match the voltage of the board you are connecting. If you are not sure, check its manual first."],
+  confirmVoltage: ["Confirm the voltage", "Too high a voltage can damage the other board, so the first choice is No."],
   startUp: ["Starting up", "The bee flies across while the device starts."],
   other: ["Settings", "Pick a value with OK, or choose Back."],
 };
@@ -164,6 +166,7 @@ const MENU_MAP = [
   { name: "modeA", selected: 1, title: "Choose mode", note: "UART, RS485, RS232, CAN or Off" },
   { name: "confirmA", selected: 0, title: "Confirm", note: "No is always first" },
   { name: "speedB", selected: 2, title: "Choose speed", note: "CAN lists FD speeds too", portB: "CAN" },
+  { name: "voltageA", selected: 1, title: "Choose voltage", note: "Only for UART, 1.2 V to 5 V", portA: "UART" },
   { name: "wireless", selected: 1, title: "Wireless", note: "Off, Bluetooth or Wi-Fi" },
   { name: "settings", selected: 0, title: "Settings", note: "Brightness and device details" },
 ];
@@ -175,10 +178,12 @@ function drawMenuMap() {
     <figcaption><b>${screen.title}</b>${screen.note}</figcaption></figure>`).join("");
 
   map.querySelectorAll("canvas").forEach((canvas, i) => {
-    changeMode(1, MENU_MAP[i].portB || "Off"); // some pictures need port B on
+    changeMode(0, MENU_MAP[i].portA || "RS485"); // some pictures need another mode
+    changeMode(1, MENU_MAP[i].portB || "Off");
     drawScreen(MENU_MAP[i].name, MENU_MAP[i].selected, performance.now());
     showPixels(canvas);
   });
+  changeMode(0, "RS485");
   changeMode(1, "Off");
 }
 

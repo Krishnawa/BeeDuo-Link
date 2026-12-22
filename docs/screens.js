@@ -77,7 +77,10 @@ function drawHome(now) {
 // With one port on, its details use the full width.
 function drawOnePort(port) {
   drawText(0, 28, "Port " + "AB"[ports.indexOf(port)] + "  " + port.mode);
-  drawText(0, 37, port.mode === "CAN" ? port.speed : port.speed + "  " + port.format);
+  let details = port.speed;
+  if (port.mode !== "CAN") details += "  " + port.format;
+  if (port.mode === "UART") details += "  " + port.voltage;
+  drawText(0, 37, details);
   drawText(0, 46, "Sent " + (port.sent % 1000) + "  Got " + (port.received % 1000));
 }
 
