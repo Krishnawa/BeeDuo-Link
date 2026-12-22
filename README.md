@@ -2,7 +2,7 @@
 
 **A pocket-sized, battery-powered adapter for UART, RS485, RS232 and CAN FD, with a second port when you need it.**
 
-![The BeeDuo-Link simulator, showing the device with its five-terminal connector, display and three buttons](docs/images/simulator.png)
+![The BeeDuo-Link simulator, showing the device with its five-terminal connector, display and turning knob](docs/images/simulator.png)
 
 BeeDuo-Link connects a computer or phone to serial and CAN devices over USB, Wi-Fi or Bluetooth LE. Its small display shows what each terminal is for and what data is moving, so you can set it up and check a connection without opening an app.
 
@@ -10,7 +10,7 @@ BeeDuo-Link connects a computer or phone to serial and CAN devices over USB, Wi-
 
 ## Try the simulator
 
-The simulator is a web page that behaves like the planned device. Press the three buttons, change the port modes and watch sample packets arrive.
+The simulator is a web page that behaves like the planned device. Turn and press the knob, change the port modes and watch sample packets arrive.
 
 1. Download this repository (**Code → Download ZIP**) and unzip it.
 2. Open `docs/index.html` in your browser. There is nothing to install.
@@ -28,16 +28,16 @@ To put it on a website, upload the `docs` folder and add this where you want the
 - **One port or two.** Most jobs need only one port, so either port can be turned off. When both are on, any mix works, including CAN on both.
 - **Live terminal labels.** The display sits beside the connector and names each terminal for the mode in use.
 - **Packets on the display.** Moving dots show sent and received data, and a packet list shows the contents as hex or text.
-- **Three simple buttons.** Up, OK and Down. One press does one thing, and nothing needs to be held.
+- **One simple knob.** Turn it to move and press it to select. Nothing needs to be held down.
 - **Three ways to connect.** USB-C, Wi-Fi or Bluetooth LE.
-- **Desktop app.** Windows and Linux first, with a phone app later.
+- **Desktop app.** Windows and Linux first, with a an Android app later.
 - **Small.** The target is about 50 × 40 × 18 mm, including the case and battery.
 
 ## The display screens
 
-![All the display screens: home with one port, home with both ports, main menu, packets, packet options, port setup, choose mode, confirm, choose speed, wireless and settings](docs/images/screens.png)
+![All the display screens: home with one port, home with both ports, main menu, packets, packet options, port setup, choose mode, confirm, choose speed, choose voltage, wireless and settings](docs/images/screens.png)
 
-Press OK on the home screen to open the menu. Every list ends with Back. These pictures come from the simulator, so you can try each screen yourself.
+Press the knob on the home screen to open the menu. Every list ends with Back. These pictures come from the simulator, so you can try each screen yourself.
 
 ## The connector
 
@@ -50,25 +50,31 @@ Both ports share one connector with five screw terminals. The display shows a da
 | RS232 | TX | RX | GND | TX | RX |
 | CAN / CAN FD | H | L | GND | H | L |
 
+UART boards use different signal voltages. You will be able to set each UART port to 1.2, 1.8, 2.5, 3.3 or 5 V on the display. It starts at 1.8 V, and the device asks you to confirm before it changes.
+
 RS232 uses higher voltages than UART. Because the modes share terminals, the design needs protection parts so that choosing the wrong mode does not damage the device.
 
 ## How it works
 
 ![Block diagram of BeeDuo-Link with port A in RS485 mode and port B turned off](docs/images/block-diagram.png)
 
-The ESP32-S3 is the main chip. It runs the display, buttons, USB and wireless, and passes data to the chip that matches each port's mode. The chips for a port that is off stay switched off, which saves battery.
+The ESP32-S3 is the main chip. It runs the display, knob, USB and wireless, and passes data to the chip that matches each port's mode. The chips for a port that is off stay switched off, which saves battery.
 
 | Part | Job |
 | --- | --- |
 | ESP32-S3-MINI-1 | Main controller with Wi-Fi, Bluetooth LE and USB |
 | MCP2518FD (one per port) | CAN FD controller |
-| TCAN3414 (one per port) | Connects the CAN controller to the CAN wires |
-| THVD2450 (one per port) | Connects to the RS485 wires |
-| TRS3222E (shared) | Converts to RS232 voltages for both ports |
-| UART buffer and relays | Connect and protect the UART and RS232 lines |
+| TCAN3413 (one per port) | Connects the CAN controller to the CAN wires |
+| THVD2410 (one per port) | Connects to the RS485 wires |
+| SP3232E (shared) | Converts to RS232 voltages for both ports |
+| TXU0202 (one per port) | Shifts UART signals to the voltage you choose |
+| TLV9062 | Makes the chosen voltage for each port |
+| TPS60150 | 5 V supply for the voltage setting |
+| Relays | Connect and protect the UART and RS232 lines |
 | 1.3" OLED, 128 × 64 | Display |
-| BQ24074 and TPS63802 | Battery charging and the 3.3 V supply |
-| Lithium cell, about 250 mAh | Estimated 1.5 to 2.5 hours on Wi-Fi |
+| Rotary encoder with push button | The knob for the menus |
+| MCP73832 and ME6217 | Battery charging and the 3.3 V supply |
+| Lithium cell, about 250 mAh | Estimated 1 to 2 hours on Wi-Fi |
 
 ## Wireless and privacy
 
@@ -85,7 +91,7 @@ The ESP32-S3 is the main chip. It runs the display, buttons, USB and wireless, a
 - [ ] Test the battery and charging
 - [ ] Design and test the circuit board in KiCad
 - [ ] Finish the firmware, case and user guide
-- [ ] Build the phone app
+- [ ] Build the Android app
 
 ## What is in this repository
 
@@ -96,7 +102,7 @@ The ESP32-S3 is the main chip. It runs the display, buttons, USB and wireless, a
 | `docs/style.css` | Colors, sizes and layout |
 | `docs/device.js` | What the simulated device knows: ports, settings and sample traffic |
 | `docs/screens.js` | Draws each screen on the display |
-| `docs/menu.js` | Decides what each button press does |
+| `docs/menu.js` | Decides what turning and pressing the knob does |
 | `docs/diagram.js` | Draws the block diagram |
 | `docs/main.js` | Starts everything and handles animation |
 | `docs/font.js` | Letter shapes for the display |

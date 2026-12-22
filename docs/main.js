@@ -1,4 +1,4 @@
-// main.js: starts the simulator, connects the buttons and redraws the display.
+// main.js: starts the simulator, connects the knob and redraws the display.
 
 const display = document.getElementById("display");
 const BRIGHTNESS = { Low: 0.45, Medium: 0.7, High: 1 };
@@ -70,17 +70,19 @@ function applySlide(now) {
 // ---------- The help box beside the device ----------
 
 const HELP = {
-  home: ["Home", "Each terminal is labelled for its current mode, and a dash means that port is off. Dots move up when data is sent and down when it is received. Press OK for the menu."],
-  menu: ["Main menu", "Up and Down move, OK selects."],
-  packets: ["Packets", "Newest first. A or B is the port, > is sent and < is received. Press OK to pause, switch to text or go back."],
-  paused: ["Packets", "Paused. Up and Down scroll through packets. Press OK to resume."],
-  packetOptions: ["Packet options", "After you pause, Up and Down scroll through older packets."],
+  home: ["Home", "Each terminal is labelled for its current mode, and a dash means that port is off. Dots move up when data is sent and down when it is received. Press the knob for the menu."],
+  menu: ["Main menu", "Turn the knob to move, press it to select."],
+  packets: ["Packets", "Newest first. A or B is the port, > is sent and < is received. Press to pause, switch to text or go back."],
+  paused: ["Packets", "Paused. Turn the knob to scroll through packets. Press it to resume."],
+  packetOptions: ["Packet options", "After you pause, turning the knob scrolls through older packets."],
   wireless: ["Wireless", "Own Wi-Fi keeps the device off other networks. Home Wi-Fi is the option that allows internet access."],
   port: ["Port setup", "Only settings that apply to the chosen mode appear."],
   mode: ["Choose a mode", "The star marks the current mode. Choose Off for a port you are not using."],
   confirm: ["Confirm the change", "The first choice is No, so an accidental press changes nothing."],
+  voltage: ["Choose the voltage", "Match the voltage of the board you are connecting. If you are not sure, check its manual first."],
+  confirmVoltage: ["Confirm the voltage", "Too high a voltage can damage the other board, so the first choice is No."],
   startUp: ["Starting up", "The bee flies across while the device starts."],
-  other: ["Settings", "Pick a value with OK, or choose Back."],
+  other: ["Settings", "Turn to a value and press, or choose Back."],
 };
 
 function showHelp() {
@@ -91,25 +93,40 @@ function showHelp() {
   document.getElementById("help").innerHTML = `<b>${help[0]}</b>${help[1]}`;
 }
 
-// ---------- Buttons and keyboard ----------
+// ---------- The knob and the keyboard ----------
 
-for (const name of ["up", "ok", "down"]) {
-  const button = document.getElementById(name);
-  button.onclick = () => pressButton(name);
-  button.onmousedown = (event) => event.preventDefault(); // keeps Enter working as OK
+const knob = document.getElementById("knob");
+let knobAngle = 0; // in degrees
+
+function moveKnob(movement) {
+  if (movement === "left") knobAngle -= 18; // a real knob clicks 20 times per turn
+  if (movement === "right") knobAngle += 18;
+  knob.style.setProperty("--angle", knobAngle + "deg");
+  if (movement === "press") {
+    knob.classList.add("pressed"); // looks pressed for a moment
+    setTimeout(() => knob.classList.remove("pressed"), 110);
+  }
+  useKnob(movement); // in menu.js
 }
 
-const KEYS = { ArrowUp: "up", ArrowDown: "down", Enter: "ok" };
+const CONTROLS = { "turn-left": "left", "knob": "press", "turn-right": "right" };
+
+for (const name in CONTROLS) {
+  const button = document.getElementById(name);
+  button.onclick = () => moveKnob(CONTROLS[name]);
+  button.onmousedown = (event) => event.preventDefault(); // keeps Enter working as a press
+}
+
+const KEYS = {
+  ArrowUp: "left", ArrowLeft: "left", ArrowDown: "right", ArrowRight: "right", Enter: "press",
+};
 
 addEventListener("keydown", (event) => {
-  const name = KEYS[event.key];
+  const movement = KEYS[event.key];
   const onAButton = event.target.closest && event.target.closest("button");
-  if (!name || (name === "ok" && onAButton)) return; // Enter already clicks that button
+  if (!movement || (movement === "press" && onAButton)) return; // Enter already clicks that button
   event.preventDefault();
-  const button = document.getElementById(name);
-  button.classList.add("pressed"); // looks pressed for a moment
-  setTimeout(() => button.classList.remove("pressed"), 110);
-  pressButton(name);
+  moveKnob(movement);
 });
 
 // The shortcut buttons under the help box.
@@ -164,6 +181,7 @@ const MENU_MAP = [
   { name: "modeA", selected: 1, title: "Choose mode", note: "UART, RS485, RS232, CAN or Off" },
   { name: "confirmA", selected: 0, title: "Confirm", note: "No is always first" },
   { name: "speedB", selected: 2, title: "Choose speed", note: "CAN lists FD speeds too", portB: "CAN" },
+  { name: "voltageA", selected: 1, title: "Choose voltage", note: "Only for UART, 1.2 V to 5 V", portA: "UART" },
   { name: "wireless", selected: 1, title: "Wireless", note: "Off, Bluetooth or Wi-Fi" },
   { name: "settings", selected: 0, title: "Settings", note: "Brightness and device details" },
 ];
@@ -175,10 +193,12 @@ function drawMenuMap() {
     <figcaption><b>${screen.title}</b>${screen.note}</figcaption></figure>`).join("");
 
   map.querySelectorAll("canvas").forEach((canvas, i) => {
-    changeMode(1, MENU_MAP[i].portB || "Off"); // some pictures need port B on
+    changeMode(0, MENU_MAP[i].portA || "RS485"); // some pictures need another mode
+    changeMode(1, MENU_MAP[i].portB || "Off");
     drawScreen(MENU_MAP[i].name, MENU_MAP[i].selected, performance.now());
     showPixels(canvas);
   });
+  changeMode(0, "RS485");
   changeMode(1, "Off");
 }
 

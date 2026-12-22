@@ -71,13 +71,16 @@ function drawHome(now) {
 
   drawBox(0, 54, WIDTH, 1);
   drawText(0, 56, settings.wireless === "Off" ? "USB only" : settings.wireless);
-  drawText(80, 56, "OK=Menu");
+  drawText(68, 56, "Press=Menu");
 }
 
 // With one port on, its details use the full width.
 function drawOnePort(port) {
   drawText(0, 28, "Port " + "AB"[ports.indexOf(port)] + "  " + port.mode);
-  drawText(0, 37, port.mode === "CAN" ? port.speed : port.speed + "  " + port.format);
+  let details = port.speed;
+  if (port.mode !== "CAN") details += "  " + port.format;
+  if (port.mode === "UART") details += "  " + port.voltage;
+  drawText(0, 37, details);
   drawText(0, 46, "Sent " + (port.sent % 1000) + "  Got " + (port.received % 1000));
 }
 
