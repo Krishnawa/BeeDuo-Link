@@ -1,0 +1,286 @@
+/* style.css: colors, sizes and layout of the simulator page. */
+
+/* Colors. Each pair is (light theme, dark theme). */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #17181a);
+  --ink: light-dark(#1c1a14, #f1efe8);
+  --soft: light-dark(#5d594d, #b5b0a2);
+  --line: light-dark(#8d897c, #77746a);
+  --box: light-dark(#f4f2ec, #26272a);
+  --hot: light-dark(#0b6b3a, #58d08f);
+  --hotbg: light-dark(#d9f2e3, #123524);
+  --honey: #ffc42e;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    17px/1.5 Barlow,
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+}
+section {
+  padding: clamp(28px, 4vw, 60px) max(5vw, 16px);
+}
+section > * {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+h1,
+h2 {
+  font-weight: 700;
+  line-height: 1.05;
+  margin: 0 0 12px;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(32px, 5vw, 50px);
+}
+h2 {
+  font-size: clamp(28px, 3.6vw, 38px);
+}
+p {
+  margin: 0 0 14px;
+  max-width: 62ch;
+}
+button {
+  font:
+    600 16px Barlow,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 3px solid #0b6b3a;
+  outline-offset: 3px;
+}
+
+/* The yellow top part with the device */
+#top {
+  background: var(--honey);
+  color: #1c1a14;
+}
+#top > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(20px, 5vw, 72px);
+  align-items: center;
+}
+#device {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  margin-inline: auto;
+}
+#device svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The screen and buttons are placed on top of the device drawing */
+#display {
+  position: absolute;
+  left: 13.225%;
+  top: 35.29%;
+  width: 73.55%;
+  height: 21.62%;
+  image-rendering: pixelated;
+  background: #050708;
+  touch-action: manipulation;
+}
+.round-button {
+  position: absolute;
+  top: 69.6%;
+  width: 19%;
+  height: 11.2%;
+  border: 0;
+  border-radius: 50%;
+  background: #f3f1ea;
+  color: #1c1a14;
+  box-shadow: 0 4px 0 #a9a596;
+  display: grid;
+  place-items: center;
+  font-size: clamp(14px, 2vw, 18px);
+  touch-action: manipulation;
+}
+.round-button:active,
+.round-button.pressed {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #a9a596;
+}
+#up {
+  left: 14.5%;
+}
+#ok {
+  left: 40.5%;
+}
+#down {
+  left: 66.5%;
+}
+
+/* The black box that explains the current screen */
+#help {
+  background: #1c1a14;
+  color: #fff;
+  border-radius: 10px;
+  padding: 14px 16px;
+  min-height: 104px;
+  margin-bottom: 16px;
+}
+#help b {
+  display: block;
+  font-size: 19px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.row button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 2px solid currentColor;
+  background: none;
+  color: inherit;
+}
+.row button[aria-pressed="true"] {
+  background: var(--hot);
+  border-color: var(--hot);
+  color: var(--bg);
+}
+small {
+  font-size: 14px;
+}
+
+/* Block diagram */
+.mode-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 36px;
+  margin: 18px auto;
+}
+.mode-pickers b {
+  display: block;
+  margin-bottom: 6px;
+}
+.scroll {
+  overflow-x: auto;
+}
+#diagram {
+  display: block;
+  width: 100%;
+  min-width: 900px;
+  height: auto;
+}
+svg text {
+  font-family: Barlow, system-ui, sans-serif;
+}
+#diagram rect {
+  fill: var(--box);
+  stroke: var(--line);
+}
+#diagram text {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+#diagram .note {
+  fill: var(--soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+#diagram path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+#diagram marker path {
+  fill: var(--line);
+  stroke: none;
+}
+#diagram .on rect {
+  fill: var(--hotbg);
+  stroke: var(--hot);
+  stroke-width: 2.5;
+}
+#diagram .on path {
+  stroke: var(--hot);
+  stroke-width: 3;
+}
+
+/* Menu map */
+#map {
+  background: light-dark(#f4f2ec, #1f2022);
+}
+#menu-map {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 26px 22px;
+  margin-top: 22px;
+}
+figure {
+  margin: 0;
+}
+figure canvas {
+  width: 100%;
+  display: block;
+  image-rendering: pixelated;
+  background: #050708;
+  border: 8px solid #050708;
+  border-radius: 8px;
+}
+figcaption {
+  padding-top: 8px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+figcaption b {
+  display: block;
+  font-size: 17px;
+}
+#side svg {
+  display: block;
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+}
+
+/* Phone layout */
+@media (max-width: 640px) {
+  #menu-map {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 14px;
+  }
+  figure canvas {
+    border-width: 4px;
+  }
+  #top > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #device {
+    max-width: 330px;
+  }
+}
+
+/* "index.html?device" shows only the device, for placing inside another website */
+.device-only section:not(#top) {
+  display: none;
+}
+.device-only #top {
+  padding-block: 16px;
+}
