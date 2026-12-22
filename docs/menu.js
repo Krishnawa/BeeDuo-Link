@@ -1,11 +1,11 @@
-// menu.js: what each button press does.
+// menu.js: what turning and pressing the knob does.
 //
 // Every menu is a title and a list of items. An item can have:
 //   text       the words on the left
 //   value      the current value on the right
 //   isCurrent  true puts a star beside it
-//   open       the name of the screen to open when OK is pressed
-//   action     something to do when OK is pressed
+//   open       the name of the screen to open when the knob is pressed
+//   action     something to do when the knob is pressed
 
 const BACK = { text: "Back", action: () => goBack() };
 
@@ -209,20 +209,20 @@ function goHome() {
   openScreens = [{ name: "home", selected: 0 }];
 }
 
-// ---------- The three buttons ----------
+// ---------- The knob ----------
 
-// button is "up", "ok" or "down".
-function pressButton(button) {
-  if (isStartingUp()) return finishStartUp(); // any button skips the animation
+// movement is "left", "press" or "right". Turning right moves down a list.
+function useKnob(movement) {
+  if (isStartingUp()) return finishStartUp(); // any movement skips the animation
 
   const screen = currentScreen();
   if (screen.name === "home") {
-    if (button === "ok") openScreen("menu");
+    if (movement === "press") openScreen("menu");
   } else if (screen.name === "packets") {
-    if (button === "ok") openScreen("packetOptions");
-    else if (packetView.paused) scrollPackets(button === "down" ? 1 : -1);
+    if (movement === "press") openScreen("packetOptions");
+    else if (packetView.paused) scrollPackets(movement === "right" ? 1 : -1);
   } else {
-    useMenu(screen, button);
+    useMenu(screen, movement);
   }
   showHelp(); // in main.js
 }
@@ -232,11 +232,11 @@ function scrollPackets(amount) {
   packetView.scroll = Math.max(0, Math.min(last, packetView.scroll + amount));
 }
 
-function useMenu(screen, button) {
+function useMenu(screen, movement) {
   const items = MENUS[screen.name]().items;
-  if (button === "up") screen.selected = (screen.selected + items.length - 1) % items.length;
-  if (button === "down") screen.selected = (screen.selected + 1) % items.length;
-  if (button === "ok") {
+  if (movement === "left") screen.selected = (screen.selected + items.length - 1) % items.length;
+  if (movement === "right") screen.selected = (screen.selected + 1) % items.length;
+  if (movement === "press") {
     const item = items[screen.selected];
     if (item.open) openScreen(item.open);
     else if (item.action) item.action();

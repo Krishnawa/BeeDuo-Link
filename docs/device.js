@@ -15,7 +15,7 @@ const MODES = Object.keys(TERMINAL_LABELS);
 // The speeds you can choose in each mode.
 const SPEEDS = {
   UART: ["9600", "19200", "115200", "921600"],
-  RS485: ["9600", "19200", "115200", "921600"],
+  RS485: ["9600", "19200", "115200", "460800"],
   RS232: ["9600", "19200", "115200", "460800"],
   CAN: ["250k", "500k", "500k/2M", "500k/5M"],
   Off: [],
