@@ -169,6 +169,7 @@ def test_dbc_file_and_recording(window, tmp_path):
     wait(lambda: any(e.name == "MyEngine" and "MySpeed" in e.meaning for e in w.trace.model.entries))
     w.tabs.setCurrentWidget(w.signals)
     wait(lambda: any(r[0] == "MySpeed" for r in cells(w.signals.table)))
+    wait(lambda: sum(e.name == "MyEngine" for e in w.trace.model.entries) > 5)
     path = tmp_path / "trip.asc"
     from beeduo import logfile
     logfile.save(str(path), [e.frame for e in w.trace.model.entries])
@@ -176,7 +177,7 @@ def test_dbc_file_and_recording(window, tmp_path):
     w.trace.show_recording(str(path))
     assert any(e.name == "MyEngine" for e in w.trace.model.entries)
     speed = next(s for s in w.signals.series.values() if s.name == "MySpeed")
-    assert len(speed.times) > 3 and w.logic.timeline.lanes  # the recording has graphs too
+    assert len(speed.times) > 5 and w.logic.timeline.lanes  # the recording has graphs too
 
 
 def test_both_serial_ports_at_once(window):
