@@ -9,10 +9,12 @@ from PySide6.QtWidgets import QDialog, QPlainTextEdit, QTabWidget, QVBoxLayout, 
 from .. import links
 from ..explain import Explainer
 from ..frames import CanFrame
+from ..j1939 import Message
 from ..session import Session
 from ..signals import SignalDatabase
 from .canopen_tab import CanopenTab
 from .connect_bar import ConnectBar
+from .dashboard_tab import DashboardTab
 from .diagnostics_tab import DiagnosticsTab
 from .j1939_tab import J1939Tab
 from .logic_tab import LogicTab
@@ -41,6 +43,7 @@ class Entry:
     name: str
     meaning: str
     signals: list
+    whole: Message | None = None  # the complete J1939 message, if this was one
 
 
 class MainWindow(QWidget):
@@ -61,6 +64,7 @@ class MainWindow(QWidget):
 
         self.trace = TraceTab(self.session, self.explain_recording, self.show_bits)
         self.signals = SignalsTab(self.database)
+        self.dashboard = DashboardTab()
         self.logic = LogicTab(self.session)
         self.j1939 = J1939Tab(self.session)
         self.canopen = CanopenTab(self.session)
@@ -70,8 +74,8 @@ class MainWindow(QWidget):
         self.serial_a = SerialTab(self.session, "A")
         self.serial_b = SerialTab(self.session, "B")
         self.tabs = QTabWidget()
-        for title, tab in [("Trace", self.trace), ("Graphs", self.signals), ("Logic", self.logic),
-                           ("Send", self.send),
+        for title, tab in [("Trace", self.trace), ("Dashboard", self.dashboard),
+                           ("Graphs", self.signals), ("Logic", self.logic), ("Send", self.send),
                            ("J1939", self.j1939), ("CANopen", self.canopen),
                            ("OBD-II / UDS", self.diagnostics), ("Simulate", self.simulate),
                            ("Serial A", self.serial_a), ("Serial B", self.serial_b)]:
@@ -105,13 +109,14 @@ class MainWindow(QWidget):
             name = name_in_file
             meaning = ", ".join(f"{n} = {v:.5g} {u}" if isinstance(v, float) else f"{n} = {v} {u}"
                                 for n, v, u in signals)
-        return Entry(frame, name, meaning, signals)
+        return Entry(frame, name, meaning, signals, found.whole)
 
     def frame_arrived(self, frame):
         entry = self.make_entry(frame, self.explainers)
         self.bar.ports[frame.port].count(frame)
         self.trace.add(entry)
         self.logic.add(entry)
+        self.dashboard.add(entry)
         if entry.signals:
             self.signals.add(entry)
 
@@ -134,6 +139,7 @@ class MainWindow(QWidget):
         if isinstance(event, links.Connected):  # the device's clock starts at 0 again
             self.signals.clear()
             self.logic.clear()
+            self.dashboard.clear()
 
     def refresh(self):
         for tab in (self.trace, self.serial_a, self.serial_b):
@@ -143,7 +149,7 @@ class MainWindow(QWidget):
                 tab.refresh()
 
     def refresh_graphs(self):
-        for tab in (self.signals, self.logic):
+        for tab in (self.dashboard, self.signals, self.logic):
             if tab.isVisible():
                 tab.refresh()
 

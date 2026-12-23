@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QPlainTextEdit
 
 from beeduo.device_protocol import PortSettings
 from beeduo.frames import CanFrame
+from beeduo.ui.dashboard_tab import DialSettings
 from beeduo.ui.widgets import Banner, guarded
 from beeduo.ui.window import MainWindow
 
@@ -210,6 +211,29 @@ def test_about_names_the_lgpl_libraries(window):
     window.show_about()
     text = window.findChild(QDialog).findChild(QPlainTextEdit).toPlainText()
     assert "PySide6" in text and "python-can" in text and "MIT" in text
+
+
+def test_dashboard(window):
+    w = window
+    w.tabs.setCurrentWidget(w.dashboard)
+    board = w.dashboard.dashboard
+    wait(lambda: all(board.value(d.name) is not None for d in board.dials))
+    wait(lambda: board.light("Check engine"))  # the pretend truck has a fault
+    assert board.light("Stop engine") is False and board.light("Low battery") is False
+    w.dashboard.change_dial(0)
+    settings = w.findChild(DialSettings)
+    settings.value.setCurrentText("Engine torque")
+    settings.boxes["highest"].setText("-5")
+    settings.check()
+    assert "higher" in settings.problem.text()
+    settings.boxes["highest"].setText("125")
+    settings.boxes["warn_above"].setText("20")
+    settings.check()
+    assert board.warning(board.dials[0]) == "Too high" and board.dials[0].unit == "%"
+    assert MainWindow().dashboard.dashboard.dials[0].name == "Engine torque"  # it was saved
+    w.dashboard.reset_dials()
+    assert board.dials[0].name == "Engine speed"
+    QApplication.processEvents()
 
 
 def test_graphs(window, tmp_path):

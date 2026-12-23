@@ -42,7 +42,8 @@ class TruckEngine:
         self.stack.claimed = True
         self.outbox = self.stack.outbox
         self.timers = {61444: Timer(0.05), 65265: Timer(0.1), 65262: Timer(1),
-                       65263: Timer(0.5), 65271: Timer(1), 65226: Timer(1)}
+                       65263: Timer(0.5), 65271: Timer(1), 65276: Timer(1),
+                       65226: Timer(1)}
         # Two faults: coolant sensor voltage high, and oil pressure low.
         self.faults = b"\x04\xFF" + bytes([110, 0, 3, 5]) + bytes([100, 0, 1, 2])
         self.waiting = []  # messages to send: (PGN, data, to, priority)
@@ -56,11 +57,13 @@ class TruckEngine:
         if pgn == 65265:
             return struct.pack("<BHBBBBB", 0xFF, round(speed / 25 * 256), *[0xFF] * 5)
         if pgn == 65262:
-            return bytes([85 + 40]) + b"\xFF" * 7
+            return bytes([round(85 + 6 * math.sin(self.now / 8)) + 40]) + b"\xFF" * 7
         if pgn == 65263:
             return b"\xFF" * 3 + bytes([100]) + b"\xFF" * 4
         if pgn == 65271:
             return b"\xFF" * 4 + struct.pack("<H", round(27.6 / 0.05)) + b"\xFF\xFF"
+        if pgn == 65276:
+            return b"\xFF" + bytes([round(64 / 0.4)]) + b"\xFF" * 6
         if pgn == 65253:
             return struct.pack("<I", round(1234.5 / 0.05)) + b"\xFF" * 4
         if pgn == 65226:
