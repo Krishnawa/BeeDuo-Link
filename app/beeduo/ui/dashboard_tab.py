@@ -7,9 +7,9 @@ from dataclasses import asdict, replace
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
-    QDialog, QDialogButtonBox, QFormLayout, QGridLayout, QLabel, QVBoxLayout, QWidget)
+    QDialog, QDialogButtonBox, QFormLayout, QGridLayout, QLabel, QPushButton, QVBoxLayout, QWidget)
 
-from ..dashboard import DIALS, LIGHTS, Dashboard, Dial
+from ..dashboard import DIALS, LIGHTS, MOST_DIALS, SCALES, Dashboard, Dial, known_units
 from .graphs import short
 from .time_view import BLUE, round_step
 from .widgets import button, choice, field, row, saved_file
@@ -32,9 +32,9 @@ class DialView(QWidget):
     def __init__(self, dashboard, dial):
         super().__init__()
         self.dashboard, self.dial = dashboard, dial
-        self.setMinimumSize(200, 190)
+        self.setMinimumSize(180, 150)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip("Click to change this dial")
+        self.setToolTip("Click to change or remove this dial")
 
     def mouseReleaseEvent(self, _event):
         self.clicked.emit()
@@ -173,13 +173,17 @@ class LightView(QWidget):
 
 
 class DialSettings(QDialog):
-    """The small window that opens when you click a dial."""
+    """The small window that opens when you click a dial, or add one."""
+    removed = Signal()
 
-    def __init__(self, parent, dial, dashboard):
+    def __init__(self, parent, dial, dashboard, is_new=False):
         super().__init__(parent)
-        self.setWindowTitle("Change this dial")
-        self.dashboard, self.dial = dashboard, dial
-        names = sorted({d.name for d in DIALS} | {dial.name} | set(dashboard.readings))
+        self.setWindowTitle("Add a dial" if is_new else "Change this dial")
+        self.dashboard = dashboard
+        # Every value that the app knows, and every value that came in, such as those of a DBC file
+        self.units = {dial.name: dial.unit} | known_units() | {
+            name: reading.unit for name, reading in dashboard.readings.items()}
+        names = sorted(self.units)
         self.value = choice(names)
         self.value.setCurrentText(dial.name)
         self.value.currentTextChanged.connect(self.value_chosen)
@@ -195,6 +199,10 @@ class DialSettings(QDialog):
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.check)
         buttons.rejected.connect(self.reject)
+        if not is_new:
+            remove = QPushButton("Remove dial")
+            remove.clicked.connect(lambda: (self.reject(), self.removed.emit()))
+            buttons.addButton(remove, QDialogButtonBox.ButtonRole.DestructiveRole)
         form.addRow(buttons)
 
     def fill(self, dial):
@@ -207,8 +215,7 @@ class DialSettings(QDialog):
         known = next((d for d in DIALS if d.name == name), None)
         if known is None:
             reading = self.dashboard.readings.get(name)
-            size = max(abs(reading.value) * 1.5, 1) if reading else 100
-            top = round_step(size)
+            top = SCALES.get(self.units[name]) or round_step(max(abs(reading.value) * 1.5, 1) if reading else 100)
             known = Dial(name, "", -top if reading and reading.value < 0 else 0, top)
         self.fill(known)
 
@@ -224,9 +231,7 @@ class DialSettings(QDialog):
         if low is None or high is None or not math.isfinite(high - low) or high <= low:
             self.problem.setText('"Scale to" must be higher than "Scale from".')
             return
-        reading = self.dashboard.readings.get(name)
-        known = next((d for d in [*DIALS, self.dial] if d.name == name), None)
-        self.result_dial = Dial(name, reading.unit if reading else known.unit, **numbers)
+        self.result_dial = Dial(name, self.units[name], **numbers)
         self.accept()
 
 
@@ -236,19 +241,17 @@ class DashboardTab(QWidget):
         self.dashboard = Dashboard()
         self.load()
         self.lights = [LightView(self.dashboard, name) for name in LIGHTS]
-        self.dials = [DialView(self.dashboard, dial) for dial in self.dashboard.dials]
-        grid = QGridLayout()
-        for number, view in enumerate(self.dials):
-            view.clicked.connect(lambda n=number: self.change_dial(n))
-            grid.addWidget(view, number // 3, number % 3)
+        self.dials = []
+        self.place = QVBoxLayout()  # holds the grid of dials
         lights = QGridLayout()
         for number, view in enumerate(self.lights):
             lights.addWidget(view, 0, number)
         layout = QVBoxLayout(self)
         layout.addLayout(lights)
-        layout.addLayout(grid, 1)
-        layout.addWidget(row("Click a dial to show another value or change its limits.", None,
+        layout.addLayout(self.place, 1)
+        layout.addWidget(row(button("Add dial", self.add_dial), "Click a dial to change or remove it.", None,
                              button("Reset dials", self.reset_dials)))
+        self.show_dials()
 
     def add(self, entry):
         self.dashboard.take(entry)
@@ -261,9 +264,43 @@ class DashboardTab(QWidget):
             view.update()
 
     # --- Changing the dials ---
+    def show_dials(self):
+        """Lay out the dials again, after one was added or removed."""
+        if self.place.count():
+            self.place.takeAt(0).widget().deleteLater()
+        box = QWidget()
+        grid = QGridLayout(box)
+        grid.setContentsMargins(0, 0, 0, 0)
+        self.dials = [DialView(self.dashboard, dial) for dial in self.dashboard.dials]
+        columns = min(3 if len(self.dials) <= 6 else 4, max(1, len(self.dials)))
+        for number, view in enumerate(self.dials):
+            view.clicked.connect(lambda n=number: self.change_dial(n))
+            grid.addWidget(view, number // columns, number % columns)
+        if not self.dials:
+            grid.addWidget(QLabel("Press Add dial to choose a value.", alignment=Qt.AlignmentFlag.AlignCenter))
+        self.place.addWidget(box)
+
+    def add_dial(self):
+        if len(self.dashboard.dials) >= MOST_DIALS:
+            raise ValueError(f"There is room for {MOST_DIALS} dials. Remove one first.")
+        shown = {d.name for d in self.dashboard.dials}
+        # Suggest a value that comes in right now and has no dial yet
+        names = [n for n in [*self.dashboard.readings, *known_units()] if n not in shown] or [DIALS[0].name]
+        settings = DialSettings(self, Dial(names[0], "", 0, 100), self.dashboard, is_new=True)
+        settings.value_chosen(names[0])
+        settings.accepted.connect(lambda: self.change_dials([*self.dashboard.dials, settings.result_dial]))
+        settings.open()
+
+    def change_dials(self, dials):
+        self.dashboard.dials = dials
+        self.show_dials()
+        self.save()
+
     def change_dial(self, number):
         settings = DialSettings(self, self.dashboard.dials[number], self.dashboard)
         settings.accepted.connect(lambda: self.set_dial(number, settings.result_dial))
+        settings.removed.connect(lambda: self.change_dials(
+            self.dashboard.dials[:number] + self.dashboard.dials[number + 1:]))
         settings.open()
 
     def set_dial(self, number, dial):
@@ -272,8 +309,7 @@ class DashboardTab(QWidget):
         self.save()
 
     def reset_dials(self):
-        for number, dial in enumerate(DIALS):
-            self.set_dial(number, replace(dial))
+        self.change_dials([replace(dial) for dial in DIALS])
 
     # The dials are kept in a small file, so they are the same next time.
     def save(self):
@@ -282,7 +318,7 @@ class DashboardTab(QWidget):
     def load(self):
         try:
             dials = [Dial(**item) for item in json.loads(saved_file("dials.json").read_text())]
-            if len(dials) == len(DIALS) and all(d.highest > d.lowest for d in dials):
+            if len(dials) <= MOST_DIALS and all(d.highest > d.lowest for d in dials):
                 self.dashboard.dials = dials
         except (OSError, ValueError, TypeError):
             pass  # nothing saved yet, or a damaged file

@@ -50,7 +50,11 @@ Double-click a message to see its bits on the Logic tab.
 
 The newest values at a glance. The red part of a dial is the warning area. When the needle is there, the dial says "Too high" or "Too low".
 
-Click a dial to show another value, or to change its scale and warning limits. The app remembers your choices. **Reset dials** brings the first ones back.
+- **Add a dial:** press **Add dial** and choose a value. The list has every value the app knows, and every value that came in, including those from your DBC file. There is room for 12 dials.
+- **Change or remove a dial:** click it. You can choose another value, the scale and the warning limits, or press **Remove dial**.
+- **Start again:** **Reset dials** brings the first six back.
+
+The app remembers your dials. The warning lights keep working without them.
 
 | Light | Comes on when |
 | --- | --- |
@@ -69,7 +73,7 @@ Trucks send most values by themselves. A car must be asked: tick **Read live val
 
 ![The Graphs tab with engine speed, vehicle speed and coolant temperature](images/app-graphs.png)
 
-Tick a value on the left to give it a graph, up to 8 at a time. Turn the mouse wheel to zoom and drag to go back in time. Point at a graph to read the value at that moment. **Follow live** returns to now.
+Every value that comes in is listed on the left. Tick one to add its graph, and untick it to remove the graph. Up to 8 fit at a time. Turn the mouse wheel to zoom and drag to go back in time. Point at a graph to read the value at that moment. **Follow live** returns to now.
 
 **Save values…** makes a file for Excel, and **Save picture…** makes an image. For names that the app does not know, open a **DBC file**.
 

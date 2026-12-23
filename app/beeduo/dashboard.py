@@ -3,7 +3,10 @@
 import time
 from dataclasses import dataclass, replace
 
+from . import j1939, uds
+
 TOO_OLD = 5.0        # seconds. After this, a value that stopped coming is no longer shown
+MOST_DIALS = 12
 ENGINE_RUNS = 400    # rpm. A stopped engine has no oil pressure, and that is normal
 LOW_12V, LOW_24V = 11.8, 23.6  # volts. Below this, a car or truck battery is getting empty
 
@@ -29,6 +32,17 @@ DIALS = [
     Dial("Fuel level", "%", 0, 100, warn_below=10),
 ]
 
+# A sensible end of the scale for each unit, for values that are not in the list above
+SCALES = {"%": 100, "°C": 140, "rpm": 4000, "km/h": 160, "kPa": 1000, "V": 32, "L/h": 100, "g/s": 500}
+
+
+def known_units():
+    """Every value the app can read without a DBC file: {name: unit}."""
+    found = {name: unit for signals in j1939.SIGNALS.values() for name, unit, *_ in signals}
+    found |= {name: unit for name, unit, *_ in uds.PIDS.values()}
+    return {OTHER_NAMES.get(name, name): unit for name, unit in found.items()}
+
+
 # Light name -> (color, the value it watches). The first two come from the engine itself.
 LIGHTS = {
     "Stop engine": ("red", None),
@@ -51,6 +65,7 @@ class Reading:
 class Dashboard:
     def __init__(self):
         self.dials = [replace(d) for d in DIALS]
+        self.usual = [replace(d) for d in DIALS]  # limits for the lights if a dial was removed
         self.readings = {}  # value name -> its newest Reading
         self.lamps = {}     # (port, sender) -> (stop lamp, warning lamp, moment)
 
@@ -77,13 +92,13 @@ class Dashboard:
 
     def check_battery_type(self, volts):
         """Trucks have 24 V batteries. If we see such a voltage, warn at 23.6 V instead of 11.8 V."""
-        for dial in self.dials:
+        for dial in self.dials + self.usual:
             if volts > 18 and dial.name == "Battery voltage" and dial.warn_below == LOW_12V:
                 dial.warn_below = LOW_24V
 
     def clear(self):
         self.readings, self.lamps = {}, {}
-        for dial in self.dials:
+        for dial in self.dials + self.usual:
             if dial.name == "Battery voltage" and dial.warn_below == LOW_24V:
                 dial.warn_below = LOW_12V  # the next vehicle may be a car
 
@@ -117,5 +132,5 @@ class Dashboard:
             return any(lamps[position] for lamps in known) if known else None
         if self.value(watches, now) is None:
             return None
-        dial = next(d for d in self.dials + DIALS if d.name == watches)  # your limits come first
+        dial = next(d for d in self.dials + self.usual if d.name == watches)  # your limits come first
         return self.warning(dial, now) != ""

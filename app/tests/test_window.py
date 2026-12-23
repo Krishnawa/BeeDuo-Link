@@ -237,6 +237,33 @@ def test_dashboard(window):
     QApplication.processEvents()
 
 
+def test_add_and_remove_dials(window):
+    w = window
+    w.tabs.setCurrentWidget(w.dashboard)
+    tab, board = w.dashboard, w.dashboard.dashboard
+    press(tab.reset_dials)
+    wait(lambda: board.value("Engine torque") is not None)
+    press(tab.add_dial)
+    settings = w.findChildren(DialSettings)[-1]
+    assert settings.value.currentText() == "Engine torque"  # it comes in, and has no dial yet
+    assert settings.value.findText("Fuel rate") >= 0  # known, but this truck does not send it
+    settings.check()
+    assert len(tab.dials) == 7 and board.dials[6].unit == "%" and board.dials[6].highest == 100
+    for _ in range(5):
+        press(tab.add_dial)
+        w.findChildren(DialSettings)[-1].check()
+    press(tab.add_dial)
+    assert "room for 12" in Banner.current.text() and len(tab.dials) == 12
+    while board.dials:
+        tab.change_dial(0)
+        w.findChildren(DialSettings)[-1].removed.emit()
+    assert not tab.dials and not MainWindow().dashboard.dashboard.dials  # it was saved
+    wait(lambda: board.light("Low battery") is False)  # the lights work without dials
+    press(tab.reset_dials)
+    assert len(tab.dials) == 6
+    QApplication.processEvents()
+
+
 def test_graphs(window, tmp_path):
     w = window
     w.tabs.setCurrentWidget(w.signals)

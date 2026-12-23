@@ -27,7 +27,7 @@ Then press **Connect**. "Simulated device" is already chosen. Port A has a prete
 | Tab | What you can do | Similar to |
 | --- | --- | --- |
 | Trace | See every message with its meaning, or the latest one of each ID. Filter, save and open recordings | CANalyzer, PCAN-View |
-| Dashboard | Dials and warning lights for engine speed, temperature, oil pressure and more. Click a dial to change it | CANalyzer panels |
+| Dashboard | Dials and warning lights for engine speed, temperature, oil pressure and more. Add, change and remove dials | CANalyzer panels |
 | Graphs | Tick values to see them as live graphs. Zoom, go back in time, save. Open DBC files for your own names | canAnalyser, SavvyCAN |
 | Logic | See messages on a time line, and the bits of each message | DSView, PulseView |
 | Send | Send a message once or on repeat, and keep a list of saved commands | PCAN-View, CANalyzer |

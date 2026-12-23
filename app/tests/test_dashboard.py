@@ -43,6 +43,14 @@ def test_battery_of_12_or_24_volts(volts, low):
     assert board.light("Low battery", 0) is False
 
 
+def test_lights_do_not_need_a_dial():
+    board = Dashboard()
+    board.dials = []
+    take(board, 0, Battery_voltage=27.6)
+    take(board, 1, Battery_voltage=22.0)
+    assert board.light("Low battery", 1) is True
+
+
 def test_two_senders_do_not_fight_over_a_dial():
     board = Dashboard()
     take(board, 0, port="A", Engine_speed=1000)
