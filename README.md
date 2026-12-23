@@ -27,7 +27,13 @@ To put it on a website, upload the `docs` folder and add this where you want the
 
 ![The BeeDuo-Link Analyzer showing live CAN messages explained in plain words](docs/images/app-trace.png)
 
-The BeeDuo-Link Analyzer runs on Windows and Linux. It shows, sends and simulates CAN, CAN FD, J1939, CANopen, OBD-II and UDS messages, and it is a terminal for UART, RS232, RS485 and Modbus. Until the hardware exists, it connects to a simulated device. [How to start it](app/README.md).
+The BeeDuo-Link Analyzer runs on Windows and Linux. It shows, sends and simulates CAN, CAN FD, J1939, CANopen, OBD-II and UDS messages, and it is a terminal for UART, RS232, RS485 and Modbus. It has a dashboard with dials, live graphs, a logic view, and small Python scripts for automatic tests. Until the hardware exists, it connects to a simulated device.
+
+![The dashboard with warning lights and dials for engine speed, vehicle speed, coolant temperature, oil pressure, battery voltage and fuel](docs/images/app-dashboard.png)
+
+- [How to start it](app/README.md)
+- [Guide to every part of the app](docs/app-guide.md)
+- [Write your own scripts](docs/app-scripting.md), for beginners
 
 ## What it will do
 
@@ -118,6 +124,7 @@ The ESP32-S3 is the main chip. It runs the display, knob, USB and wireless, and 
 | `hardware/` | The first draft of the circuit. Its [README](hardware/README.md) explains the files |
 | `app/` | The Windows and Linux app. Its [README](app/README.md) explains every file |
 | `.github/workflows/app.yml` | Tests and builds the app on GitHub |
+| `docs/app-guide.md`, `docs/app-scripting.md` | The guides to the desktop app |
 | `docs/index.html` | The simulator's text and drawings |
 | `docs/style.css` | Colors, sizes and layout |
 | `docs/device.js` | What the simulated device knows: ports, settings and sample traffic |
