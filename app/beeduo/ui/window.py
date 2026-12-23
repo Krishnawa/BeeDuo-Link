@@ -18,6 +18,7 @@ from .dashboard_tab import DashboardTab
 from .diagnostics_tab import DiagnosticsTab
 from .j1939_tab import J1939Tab
 from .logic_tab import LogicTab
+from .scripts_tab import ScriptsTab
 from .send_tab import SendTab
 from .serial_tab import SerialTab
 from .signals_tab import SignalsTab
@@ -71,6 +72,7 @@ class MainWindow(QWidget):
         self.diagnostics = DiagnosticsTab(self.session)
         self.send = SendTab(self.session)
         self.simulate = SimulateTab(self.session)
+        self.scripts = ScriptsTab(self.session)
         self.serial_a = SerialTab(self.session, "A")
         self.serial_b = SerialTab(self.session, "B")
         self.tabs = QTabWidget()
@@ -78,6 +80,7 @@ class MainWindow(QWidget):
                            ("Graphs", self.signals), ("Logic", self.logic), ("Send", self.send),
                            ("J1939", self.j1939), ("CANopen", self.canopen),
                            ("OBD-II / UDS", self.diagnostics), ("Simulate", self.simulate),
+                           ("Scripts", self.scripts),
                            ("Serial A", self.serial_a), ("Serial B", self.serial_b)]:
             self.tabs.addTab(tab, title)
         self.tabs.setCornerWidget(button("About", self.show_about))
@@ -117,6 +120,7 @@ class MainWindow(QWidget):
         self.trace.add(entry)
         self.logic.add(entry)
         self.dashboard.add(entry)
+        self.scripts.add(entry)
         if entry.signals:
             self.signals.add(entry)
 
@@ -167,5 +171,6 @@ class MainWindow(QWidget):
         about.open()
 
     def closeEvent(self, event):
+        self.scripts.close_script()
         self.session.disconnect()
         event.accept()

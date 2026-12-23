@@ -16,12 +16,16 @@ import PyInstaller.__main__
 
 NAME = "BeeDuo-Link-Analyzer"
 HERE = Path(__file__).parent
+FOR_SCRIPTS = ["csv", "datetime", "json", "math", "pathlib", "random", "re", "statistics", "struct", "time"]
 
 
 def build_program():
     PyInstaller.__main__.run([
         "main.py", "--name", NAME, "--onefile", "--windowed", "--noconfirm",
         "--add-data", f"beeduo/NOTICES.txt{os.pathsep}beeduo",
+        "--add-data", f"beeduo/examples{os.pathsep}beeduo/examples",
+        # The app does not need all of these itself, but people's own scripts may.
+        *[word for name in FOR_SCRIPTS for word in ("--hidden-import", name)],
         # These libraries load some of their parts only when needed, so name them here.
         "--collect-submodules", "can", "--collect-submodules", "bleak", "--copy-metadata", "python-can",
     ])
