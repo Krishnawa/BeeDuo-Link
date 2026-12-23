@@ -115,6 +115,7 @@ The ESP32-S3 is the main chip. It runs the display, knob, USB and wireless, and 
 | Path | What it is |
 | --- | --- |
 | `README.md` | This page |
+| `hardware/` | The first draft of the circuit. Its [README](hardware/README.md) explains the files |
 | `app/` | The Windows and Linux app. Its [README](app/README.md) explains every file |
 | `.github/workflows/app.yml` | Tests and builds the app on GitHub |
 | `docs/index.html` | The simulator's text and drawings |
@@ -138,5 +139,6 @@ The ESP32-S3 is the main chip. It runs the display, knob, USB and wireless, and 
 Everything here is open source. You may use, change, share and sell it, as long as you keep the copyright notices and the licence texts.
 
 - **Software, website and documents:** the [MIT licence](LICENSE).
+- **Hardware design, in the `hardware` folder:** the [CERN Open Hardware Licence, Permissive](hardware/LICENSE). It works like MIT, but is written for circuits and physical products.
 
 Some parts belong to others and keep their own licences: the libraries inside the [desktop app](app/README.md#licence), [three.js](docs/lib/LICENSE-three.txt) in the simulator, and the KiCad library in its own repository.
