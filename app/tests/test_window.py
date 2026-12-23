@@ -175,7 +175,7 @@ def test_dbc_file_and_recording(window, tmp_path):
     w.trace.show_recording(str(path))
     assert any(e.name == "MyEngine" for e in w.trace.model.entries)
     speed = next(s for s in w.signals.series.values() if s.name == "MySpeed")
-    assert len(speed.times) > 3  # the recording has graphs too
+    assert len(speed.times) > 3 and w.logic.timeline.lanes  # the recording has graphs too
 
 
 def test_both_serial_ports_at_once(window):
@@ -239,3 +239,20 @@ def test_obd_values_get_graphs(window):
     w.diagnostics.live.click()
     wait(lambda: any(s.port == "B" and s.name == "Coolant temperature" and s.values[-1] == 85
                      for s in w.signals.series.values()), 10)
+
+
+def test_logic_view(window):
+    w = window
+    w.session.set_port("B", PortSettings("UART", 9600))
+    wait(lambda: {"CAN A", "Serial B"} <= set(w.logic.timeline.lanes))
+    starts, blocks = w.logic.timeline.lanes["CAN A"]
+    wait(lambda: len(blocks) > 30)
+    for before, after in zip(blocks, blocks[1:]):  # one message at a time on the wire
+        assert after.start >= before.start + before.seconds - 1e-5
+    entry = next(e for e in w.trace.model.entries if e.frame.id == 0x0CF00400)
+    w.show_bits(entry)
+    assert w.tabs.currentWidget() is w.logic and w.logic.bit_view.bits
+    assert "0CF00400" in w.logic.title.text()
+    w.logic.show_block(w.logic.timeline.lanes["Serial B"][1][0])
+    assert not w.logic.bit_view.is_can
+    QApplication.processEvents()

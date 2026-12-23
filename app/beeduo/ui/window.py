@@ -15,6 +15,7 @@ from .canopen_tab import CanopenTab
 from .connect_bar import ConnectBar
 from .diagnostics_tab import DiagnosticsTab
 from .j1939_tab import J1939Tab
+from .logic_tab import LogicTab
 from .send_tab import SendTab
 from .serial_tab import SerialTab
 from .signals_tab import SignalsTab
@@ -58,8 +59,9 @@ class MainWindow(QWidget):
             port_row.protocol.currentTextChanged.connect(
                 lambda text, e=self.explainers[name]: setattr(e, "protocol", text))
 
-        self.trace = TraceTab(self.session, self.explain_recording)
+        self.trace = TraceTab(self.session, self.explain_recording, self.show_bits)
         self.signals = SignalsTab(self.database)
+        self.logic = LogicTab(self.session)
         self.j1939 = J1939Tab(self.session)
         self.canopen = CanopenTab(self.session)
         self.diagnostics = DiagnosticsTab(self.session)
@@ -68,7 +70,8 @@ class MainWindow(QWidget):
         self.serial_a = SerialTab(self.session, "A")
         self.serial_b = SerialTab(self.session, "B")
         self.tabs = QTabWidget()
-        for title, tab in [("Trace", self.trace), ("Graphs", self.signals), ("Send", self.send),
+        for title, tab in [("Trace", self.trace), ("Graphs", self.signals), ("Logic", self.logic),
+                           ("Send", self.send),
                            ("J1939", self.j1939), ("CANopen", self.canopen),
                            ("OBD-II / UDS", self.diagnostics), ("Simulate", self.simulate),
                            ("Serial A", self.serial_a), ("Serial B", self.serial_b)]:
@@ -108,21 +111,29 @@ class MainWindow(QWidget):
         entry = self.make_entry(frame, self.explainers)
         self.bar.ports[frame.port].count(frame)
         self.trace.add(entry)
+        self.logic.add(entry)
         if entry.signals:
             self.signals.add(entry)
 
     def explain_recording(self, frames):
-        """Explain messages from a file, and show them on the Graphs tab too."""
+        """Explain messages from a file, and show them on the Graphs and Logic tabs too."""
         explainers = {"A": Explainer(), "B": Explainer()}
         for name, explainer in explainers.items():
             explainer.protocol = self.explainers[name].protocol
         entries = [self.make_entry(frame, explainers) for frame in frames]
         self.signals.show_recording([e for e in entries if e.signals])
+        self.logic.show_recording(entries)
         return entries
+
+    def show_bits(self, entry):
+        """A double-click on the Trace tab brings you to the bits of that message."""
+        self.logic.show_frame(entry)
+        self.tabs.setCurrentWidget(self.logic)
 
     def connection_changed(self, event):
         if isinstance(event, links.Connected):  # the device's clock starts at 0 again
             self.signals.clear()
+            self.logic.clear()
 
     def refresh(self):
         for tab in (self.trace, self.serial_a, self.serial_b):
@@ -132,8 +143,9 @@ class MainWindow(QWidget):
                 tab.refresh()
 
     def refresh_graphs(self):
-        if self.signals.isVisible():
-            self.signals.refresh()
+        for tab in (self.signals, self.logic):
+            if tab.isVisible():
+                tab.refresh()
 
     def each_second(self):
         for port_row in self.bar.ports.values():

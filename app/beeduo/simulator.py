@@ -12,6 +12,7 @@ from dataclasses import replace
 
 from . import device_protocol as dp
 from . import modbus
+from .frames import frame_bits
 from .nodes import CanopenMotor, CarComputer, Timer, TruckEngine
 
 WIFI_PORT = 3333
@@ -24,6 +25,12 @@ class SimulatedCanBus:
     def __init__(self, speed, nodes):
         self.speed = speed
         self.nodes = nodes
+        self.free_at = 0.0  # when the previous message is over
+
+    def give_time(self, frame, now):
+        """Only one message fits on the wire at a time, so later ones must wait their turn."""
+        frame.time = max(now, self.free_at)
+        self.free_at = frame.time + frame_bits(frame) / self.speed
 
     def run(self, now, from_app):
         """Let every device hear every message. Returns what the devices sent."""
@@ -168,12 +175,14 @@ class SimulatedDevice:
             self.errors[port] = 128
             return
         for frame in sent:
-            frame.sent, frame.time = True, device_time
+            frame.sent = True
+            bus.give_time(frame, device_time)
             self.put(*dp.pack_can(frame))
         # What we sent is "received" from the point of view of the other devices.
         arriving = [replace(f, sent=False) for f in sent if not f.remote]
         for frame in bus.run(now, arriving):
-            frame.port, frame.time, frame.sent = port, device_time, False
+            frame.port, frame.sent = port, False
+            bus.give_time(frame, device_time)
             if dp.matches(frame, self.filters[port]):
                 self.put(*dp.pack_can(frame))
 

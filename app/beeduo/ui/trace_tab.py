@@ -73,6 +73,9 @@ class TraceModel(QAbstractTableModel):
         return [None, frame.port, "sent" if frame.sent else "received", frame.id_text(), None, None,
                 hex_text(frame.data), entry.name, entry.meaning][column]
 
+    def entry(self, number):
+        return self.latest[number][0] if self.show_latest else self.entries[number]
+
     def add(self, entry):
         self.new.append(entry)
 
@@ -127,7 +130,7 @@ class TraceModel(QAbstractTableModel):
 
 
 class TraceTab(QWidget):
-    def __init__(self, session, open_recording):
+    def __init__(self, session, open_recording, show_bits):
         super().__init__()
         self.session = session
         self.open_recording = open_recording  # the window explains the opened messages
@@ -156,6 +159,8 @@ class TraceTab(QWidget):
         self.follow = QCheckBox("Follow")
         self.follow.setChecked(True)
         self.count = QLabel()
+        self.view.setToolTip("Double-click a message to see its bits")
+        self.view.doubleClicked.connect(lambda index: show_bits(self.model.entry(index.row())))
         layout = QVBoxLayout(self)
         layout.addWidget(row(self.how, self.filter_box, self.on_device, self.pause, self.follow,
                              button("Clear", self.model.clear), button("Save…", self.save),
