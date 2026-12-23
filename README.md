@@ -135,4 +135,8 @@ The ESP32-S3 is the main chip. It runs the display, knob, USB and wireless, and 
 
 ## License
 
-[MIT](LICENSE). You can use, change and share this project.
+Everything here is open source. You may use, change, share and sell it, as long as you keep the copyright notices and the licence texts.
+
+- **Software, website and documents:** the [MIT licence](LICENSE).
+
+Some parts belong to others and keep their own licences: the libraries inside the [desktop app](app/README.md#licence), [three.js](docs/lib/LICENSE-three.txt) in the simulator, and the KiCad library in its own repository.

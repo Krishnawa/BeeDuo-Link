@@ -1,9 +1,10 @@
 """window.py: the main window. It creates the tabs and hands every message to them."""
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QPlainTextEdit, QTabWidget, QVBoxLayout, QWidget
 
 from ..explain import Explainer
 from ..frames import CanFrame
@@ -18,7 +19,9 @@ from .serial_tab import SerialTab
 from .signals_tab import SignalsTab
 from .simulate_tab import SimulateTab
 from .trace_tab import TraceTab
-from .widgets import Banner
+from .widgets import Banner, button
+
+NOTICES = Path(__file__).parent.parent / "NOTICES.txt"
 
 STYLE = """
 QWidget#window { background: palette(window); }
@@ -69,6 +72,7 @@ class MainWindow(QWidget):
                            ("OBD-II / UDS", self.diagnostics), ("Simulate", self.simulate),
                            ("Serial A", self.serial_a), ("Serial B", self.serial_b)]:
             self.tabs.addTab(tab, title)
+        self.tabs.setCornerWidget(button("About", self.show_about))
         layout = QVBoxLayout(self)
         layout.addWidget(self.bar)
         layout.addWidget(banner)
@@ -119,6 +123,15 @@ class MainWindow(QWidget):
     def each_second(self):
         for port_row in self.bar.ports.values():
             port_row.show_load()
+
+    def show_about(self):
+        """Who made the app, its licence, and the libraries inside it."""
+        about = QDialog(self)
+        about.setWindowTitle("About BeeDuo-Link Analyzer")
+        about.resize(760, 560)
+        text = QPlainTextEdit(NOTICES.read_text(encoding="utf-8"), readOnly=True)
+        QVBoxLayout(about).addWidget(text)
+        about.open()
 
     def closeEvent(self, event):
         self.session.disconnect()

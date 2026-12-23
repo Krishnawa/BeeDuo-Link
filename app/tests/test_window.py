@@ -8,7 +8,7 @@ import time
 
 import pytest
 from PySide6.QtCore import QStandardPaths, Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QDialog, QPlainTextEdit
 
 from beeduo.device_protocol import PortSettings
 from beeduo.frames import CanFrame
@@ -202,3 +202,9 @@ def test_serial_text(window):
     wait(lambda: "You said: hello" in w.serial_b.output.toPlainText())
     wait(lambda: "temperature=" in w.serial_b.output.toPlainText())
     assert not w.serial_a.output.toPlainText()
+
+
+def test_about_names_the_lgpl_libraries(window):
+    window.show_about()
+    text = window.findChild(QDialog).findChild(QPlainTextEdit).toPlainText()
+    assert "PySide6" in text and "python-can" in text and "MIT" in text

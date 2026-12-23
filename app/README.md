@@ -6,7 +6,7 @@ A CAN and serial analyzer for Windows and Linux. It works today with a simulated
 
 ## Start the app
 
-**The easy way:** on GitHub, open **Actions**, choose the newest green **Desktop app** run, and download the Windows or Linux file under **Artifacts**. Unzip it and start it. You need to be signed in to GitHub. Windows may warn about an unknown program, because the file is not signed.
+**The easy way:** on GitHub, open **Actions**, choose the newest green **Desktop app** run, and download the Windows or Linux file under **Artifacts**. Unzip it and start it. Keep `LICENSES.txt` with the program if you share it. You need to be signed in to GitHub. Windows may warn about an unknown program, because the file is not signed.
 
 **From the code:** install [Python](https://www.python.org/downloads/) 3.10 or newer, open a terminal in this `app` folder, then type:
 
@@ -91,7 +91,9 @@ New to the code? Read them in this order.
 | `beeduo/ui/..._tab.py` | One file for each tab |
 | `beeduo/ui/widgets.py` | Small parts that all tabs share |
 | `tests/` | Checks that everything works |
-| `build.py` | Makes the single program file |
+| `build.py` | Makes the single program file, and `LICENSES.txt` with the licences of everything inside |
+| `beeduo/NOTICES.txt` | The text behind the **About** button |
+| `licenses/` | Licence texts that some libraries do not bring along |
 
 An easy first change: add a message to `PGN_NAMES` in `j1939.py`, then start the app again.
 
@@ -103,3 +105,12 @@ python -m pytest
 ```
 
 J1939, CANopen and ISO-TP are also checked against independent free libraries, so our code is not only tested against itself. GitHub runs all tests on Windows and Linux after every change to the app.
+
+## Licence
+
+The app is open source under the [MIT licence](../LICENSE). Anyone may use, change, share and sell it, as long as they keep the copyright notice and the licence text.
+
+It uses other people's libraries, which keep their own licences. Most are MIT or BSD. **PySide6** and **python-can** use the LGPL. If you share or sell the app:
+
+- Keep `LICENSES.txt` with the program, and keep the **About** button.
+- Let people replace those two libraries with their own versions. Sharing the source code, as this repository does, makes that possible. To swap one, install your version with `pip`, then run `python main.py` or `python build.py`.
