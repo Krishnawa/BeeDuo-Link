@@ -31,7 +31,7 @@ Then press **Connect**. "Simulated device" is already chosen. Port A has a prete
 | CANopen | See nodes, start and stop them, and read or write their settings | CANopen setup tools |
 | OBD-II / UDS | Read and clear fault codes, read the VIN and live values, or send any request | Diagnostic testers |
 | Simulate | Stand in for a missing device, reply automatically, and play recordings back | CANoe, BUSMASTER |
-| Serial | Send and receive on UART, RS232 and RS485, with help for Modbus RTU | PuTTY, Modbus tools |
+| Serial A, Serial B | One tab for each port, so both can work at the same time. Send and receive on UART, RS232 and RS485, with help for Modbus RTU | PuTTY, Modbus tools |
 
 The ideas come from those tools. None of their code was copied.
 

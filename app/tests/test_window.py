@@ -176,17 +176,29 @@ def test_dbc_file_and_recording(window, tmp_path):
     assert any(e.name == "MyEngine" for e in w.trace.model.entries)
 
 
-def test_serial_tab(window):
+def test_both_serial_ports_at_once(window):
     w = window
-    w.session.set_port("A", PortSettings("RS485", 9600))
-    w.session.set_port("B", PortSettings("UART", 115200))
-    wait(lambda: w.session.settings["A"].mode == "RS485" and w.session.settings["B"].mode == "UART")
+    for port in "AB":
+        w.session.set_port(port, PortSettings("RS485", 9600))
+    wait(lambda: all(w.session.settings[p].mode == "RS485" for p in "AB"))
     allow(w)
-    press(w.serial.ask_modbus)
-    wait(lambda: "values: 215, 480, 1013" in w.serial.output.toPlainText())
-    w.serial.port.setCurrentText("B")
-    w.serial.view_as.setCurrentText("Text")
-    w.serial.input.setText("hello")
-    press(w.serial.send)
-    wait(lambda: "You said: hello" in w.serial.output.toPlainText())
-    wait(lambda: "temperature=" in w.serial.output.toPlainText())
+    w.serial_a.value.setText("1")
+    w.serial_b.value.setText("3")
+    press(w.serial_a.ask_modbus)
+    press(w.serial_b.ask_modbus)
+    text_a, text_b = w.serial_a.output.toPlainText, w.serial_b.output.toPlainText
+    wait(lambda: "Modbus" in text_a() and "Modbus" in text_b())
+    assert "values: 215\n" in text_a() and "values: 215, 480, 1013" in text_b()
+    assert "480" not in text_a()  # nothing from port B may show up on port A
+
+
+def test_serial_text(window):
+    w = window
+    w.session.set_port("B", PortSettings("UART", 115200))
+    wait(lambda: w.session.settings["B"].mode == "UART")
+    w.session.allow_sending("B", True)
+    w.serial_b.input.setText("hello")
+    press(w.serial_b.send)
+    wait(lambda: "You said: hello" in w.serial_b.output.toPlainText())
+    wait(lambda: "temperature=" in w.serial_b.output.toPlainText())
+    assert not w.serial_a.output.toPlainText()

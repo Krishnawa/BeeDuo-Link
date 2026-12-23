@@ -61,12 +61,13 @@ class MainWindow(QWidget):
         self.diagnostics = DiagnosticsTab(self.session)
         self.send = SendTab(self.session)
         self.simulate = SimulateTab(self.session)
-        self.serial = SerialTab(self.session)
+        self.serial_a = SerialTab(self.session, "A")
+        self.serial_b = SerialTab(self.session, "B")
         self.tabs = QTabWidget()
         for title, tab in [("Trace", self.trace), ("Values", self.signals), ("Send", self.send),
                            ("J1939", self.j1939), ("CANopen", self.canopen),
                            ("OBD-II / UDS", self.diagnostics), ("Simulate", self.simulate),
-                           ("Serial", self.serial)]:
+                           ("Serial A", self.serial_a), ("Serial B", self.serial_b)]:
             self.tabs.addTab(tab, title)
         layout = QVBoxLayout(self)
         layout.addWidget(self.bar)
@@ -109,8 +110,10 @@ class MainWindow(QWidget):
         return [self.make_entry(frame, explainers) for frame in frames]
 
     def refresh(self):
-        for tab in (self.trace, self.signals, self.j1939, self.canopen, self.serial):
-            if tab in (self.trace, self.serial) or tab.isVisible():
+        for tab in (self.trace, self.serial_a, self.serial_b):
+            tab.refresh()  # these must keep up even while you look at another tab
+        for tab in (self.signals, self.j1939, self.canopen):
+            if tab.isVisible():
                 tab.refresh()
 
     def each_second(self):
