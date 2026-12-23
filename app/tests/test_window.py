@@ -167,13 +167,15 @@ def test_dbc_file_and_recording(window, tmp_path):
     w.signals.load(str(dbc))
     wait(lambda: any(e.name == "MyEngine" and "MySpeed" in e.meaning for e in w.trace.model.entries))
     w.tabs.setCurrentWidget(w.signals)
-    wait(lambda: any(r[2] == "MySpeed" for r in cells(w.signals.table)))
+    wait(lambda: any(r[0] == "MySpeed" for r in cells(w.signals.table)))
     path = tmp_path / "trip.asc"
     from beeduo import logfile
     logfile.save(str(path), [e.frame for e in w.trace.model.entries])
     w.trace.pause.setChecked(True)
     w.trace.show_recording(str(path))
     assert any(e.name == "MyEngine" for e in w.trace.model.entries)
+    speed = next(s for s in w.signals.series.values() if s.name == "MySpeed")
+    assert len(speed.times) > 3  # the recording has graphs too
 
 
 def test_both_serial_ports_at_once(window):
@@ -208,3 +210,32 @@ def test_about_names_the_lgpl_libraries(window):
     window.show_about()
     text = window.findChild(QDialog).findChild(QPlainTextEdit).toPlainText()
     assert "PySide6" in text and "python-can" in text and "MIT" in text
+
+
+def test_graphs(window, tmp_path):
+    w = window
+    w.tabs.setCurrentWidget(w.signals)
+    wait(lambda: len(w.signals.graphs.series) == 3)  # the favorites start by themselves
+    wait(lambda: w.signals.table.rowCount() >= 6)
+    oil = next(r for r in range(w.signals.table.rowCount())
+               if w.signals.table.item(r, 0).text() == "Oil pressure")
+    w.signals.table.item(oil, 0).setCheckState(Qt.CheckState.Checked)
+    assert [s.name for s in w.signals.graphs.series].count("Oil pressure") == 1
+    speed = next(s for s in w.signals.graphs.series if s.name == "Engine speed")
+    wait(lambda: len(speed.times) > 20)
+    assert all(700 <= v <= 1700 for v in speed.values)
+    assert speed.at(speed.times[5]) == speed.values[5]
+    press(w.signals.pause_or_follow)
+    stopped_at = w.signals.graphs.right_time
+    wait(lambda: w.signals.graphs.newest > stopped_at + 0.3)
+    assert w.signals.graphs.right_time == stopped_at
+    w.signals.write_values(tmp_path / "values.csv")
+    assert "Engine speed" in (tmp_path / "values.csv").read_text(encoding="utf-8")
+
+
+def test_obd_values_get_graphs(window):
+    w = window
+    allow(w)
+    w.diagnostics.live.click()
+    wait(lambda: any(s.port == "B" and s.name == "Coolant temperature" and s.values[-1] == 85
+                     for s in w.signals.series.values()), 10)

@@ -47,6 +47,14 @@ PIDS = {
 }
 
 
+def read_values(message):
+    """The live value inside an OBD-II answer, as [(name, number, unit)]. Often empty."""
+    if len(message) < 3 or message[0] != 0x41 or message[1] not in PIDS:
+        return []
+    name, unit, size, formula = PIDS[message[1]]
+    return [(name, formula(message[2:]), unit)] if len(message) >= 2 + size else []
+
+
 def fault_code(high, low):
     """Two bytes become a code such as P0301."""
     return f"{'PCBU'[high >> 6]}{high >> 4 & 3}{high & 0x0F:X}{low:02X}"

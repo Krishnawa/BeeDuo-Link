@@ -1,76 +1,109 @@
-"""signals_tab.py: named values such as engine speed, with a graph of the one you click."""
+"""signals_tab.py: the Graphs tab. A list of named values, and graphs of the ones you tick."""
 
-import time
-from collections import deque
+import csv
 
-from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QPainter, QPen, QPolygonF
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QLabel, QSplitter, QVBoxLayout, QWidget
 
-from .widgets import button, row, set_row, table
+from .graphs import Graphs, Series
+from .widgets import button, choice, row, set_row, table
 
-SECONDS = 30
-
-
-class Graph(QWidget):
-    """Draws the last 30 seconds of one value."""
-
-    def __init__(self):
-        super().__init__()
-        self.setMinimumHeight(180)
-        self.title = "Click a value to see its graph"
-        self.points = deque()
-
-    def paintEvent(self, _event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        colors = self.palette()
-        painter.fillRect(self.rect(), colors.base())
-        painter.setPen(colors.text().color())
-        painter.drawText(12, 22, self.title)
-        if len(self.points) < 2:
-            return
-        values = [v for _, v in self.points]
-        low, high = min(values), max(values)
-        if low == high:
-            low, high = low - 1, high + 1
-        left, top, right, bottom = 80, 36, self.width() - 16, self.height() - 26
-        for part in (0, 0.5, 1):  # three lines across, each with its value
-            y = bottom - (bottom - top) * part
-            painter.setPen(QPen(colors.mid().color(), 1))
-            painter.drawLine(left, int(y), right, int(y))
-            painter.setPen(colors.text().color())
-            painter.drawText(0, int(y) - 8, left - 8, 16, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                             f"{low + (high - low) * part:.5g}")
-        painter.drawText(left, self.height() - 8, f"{SECONDS} seconds ago")
-        painter.drawText(right - 60, self.height() - 22, 60, 18, Qt.AlignmentFlag.AlignRight, "now")
-        now = time.monotonic()
-        line = QPolygonF([QPointF(right - (now - t) / SECONDS * (right - left),
-                                  bottom - (v - low) / (high - low) * (bottom - top))
-                          for t, v in self.points])
-        painter.setPen(QPen(colors.highlight().color(), 2))
-        painter.drawPolyline(line)
+SPANS = {"5 seconds": 5, "10 seconds": 10, "30 seconds": 30, "1 minute": 60, "5 minutes": 300,
+         "30 minutes": 1800}
+FAVORITES = ("Engine speed", "Vehicle speed", "Coolant temperature")  # ticked without asking
+MOST_GRAPHS = 8
+HELP = "Turn the mouse wheel to zoom. Drag to go back in time."
 
 
 class SignalsTab(QWidget):
     def __init__(self, database):
         super().__init__()
         self.database = database
-        self.values = {}  # (port, message, signal) -> [value, unit, points, table row]
-        self.chosen = None
-        self.table = table(["Port", "Message", "Value name", "Now", "Unit"], stretch=2)
-        self.table.setColumnWidth(1, 220)
-        self.table.cellClicked.connect(self.clicked)
-        self.graph = Graph()
-        self.file = QLabel("Common J1939 values are built in. Open a DBC file to name others.")
-        split = QSplitter(Qt.Orientation.Vertical)
+        self.series = {}  # (port, message, name) -> Series, in the order of the table rows
+        self.table = table(["Value", "Now", "Unit", "Message", "Port"], stretch=3, widths=[170, 65, 50, 0, 40])
+        self.table.itemChanged.connect(self.tick_changed)
+        self.graphs = Graphs()
+        self.graphs.moved.connect(self.show_state)
+        self.span = choice(list(SPANS))
+        self.span.setCurrentText("30 seconds")
+        self.span.currentTextChanged.connect(self.span_chosen)
+        self.follow_button = button("Pause", self.pause_or_follow)
+        self.file = QLabel(HELP)
+        split = QSplitter(Qt.Orientation.Horizontal)
         split.addWidget(self.table)
-        split.addWidget(self.graph)
-        split.setSizes([300, 220])
+        split.addWidget(self.graphs)
+        split.setSizes([430, 830])
         layout = QVBoxLayout(self)
-        layout.addWidget(row(button("Open DBC file…", self.open), button("Clear", self.clear), self.file, None))
-        layout.addWidget(split)
+        layout.addWidget(row("Show", self.span, self.follow_button,
+                             button("Open DBC file…", self.open), button("Save values…", self.save_values),
+                             button("Save picture…", self.save_picture), button("Clear", self.clear),
+                             self.file, None))
+        layout.addWidget(split, 1)
 
+    # --- New values ---
+    def add(self, entry):
+        self.graphs.newest = max(self.graphs.newest, entry.frame.time)
+        for name, value, unit in entry.signals:
+            key = (entry.frame.port, entry.name, name)
+            series = self.series.get(key)
+            if series is None:
+                series = self.series[key] = Series(*key, unit)
+                if name in FAVORITES and not any(s.shown and s.name == name for s in self.series.values()):
+                    series.shown = True
+                self.choose_graphs()
+            series.add(entry.frame.time, value)
+
+    def clear(self):
+        self.series = {}
+        self.table.setRowCount(0)
+        self.graphs.newest, self.graphs.end = 0.0, None
+        self.choose_graphs()
+        self.show_state()
+
+    def show_recording(self, entries):
+        """Show the graphs of a whole opened recording at once."""
+        self.clear()
+        for entry in entries:
+            self.add(entry)
+        if entries:
+            first, last = entries[0].frame.time, entries[-1].frame.time
+            self.graphs.span = max(last - first, 0.1) * 1.02
+            self.graphs.end = last
+            self.show_state()
+
+    # --- Which graphs to show ---
+    def choose_graphs(self):
+        self.graphs.series = [s for s in self.series.values() if s.shown]
+        self.graphs.update()
+
+    def tick_changed(self, item):
+        if item.column() != 0:
+            return
+        series = list(self.series.values())[item.row()]
+        wanted = item.checkState() == Qt.CheckState.Checked
+        if wanted == series.shown:
+            return
+        if wanted and len(self.graphs.series) >= MOST_GRAPHS:
+            item.setCheckState(Qt.CheckState.Unchecked)
+            self.file.setText(f"There is room for {MOST_GRAPHS} graphs. Untick one first.")
+            return
+        series.shown = wanted
+        self.choose_graphs()
+
+    # --- Time ---
+    def span_chosen(self, text):
+        self.graphs.span = SPANS[text]
+        self.graphs.update()
+
+    def pause_or_follow(self):
+        self.graphs.end = self.graphs.newest if self.graphs.end is None else None
+        self.show_state()
+
+    def show_state(self):
+        self.follow_button.setText("Pause" if self.graphs.end is None else "Follow live")
+        self.graphs.update()
+
+    # --- Files ---
     def open(self):
         path, _ = QFileDialog.getOpenFileName(
             self, "Open signal names", "", "Signal files (*.dbc *.kcd *.sym *.arxml)")
@@ -79,43 +112,42 @@ class SignalsTab(QWidget):
 
     def load(self, path):
         count = self.database.load(path)
-        self.file.setText(f"{path.rsplit('/', 1)[-1]}: {count} messages")
         self.clear()
+        self.file.setText(f"{path.rsplit('/', 1)[-1]}: {count} messages")
 
-    def clear(self):
-        self.values, self.chosen = {}, None
-        self.table.setRowCount(0)
-        self.graph.points = deque()
-        self.graph.title = "Click a value to see its graph"
-        self.graph.update()
+    def shown_or_complain(self):
+        if not self.graphs.series:
+            raise ValueError("Tick at least one value first.")
+        return self.graphs.series
 
-    def add(self, entry):
-        now = time.monotonic()
-        for name, value, unit in entry.signals:
-            key = (entry.frame.port, entry.name, name)
-            if key not in self.values:
-                self.values[key] = [value, unit, deque(), len(self.values)]
-            line = self.values[key]
-            line[0] = value
-            if isinstance(value, (int, float)):
-                points = line[2]
-                # 50 points a second is more than the graph can show
-                if not points or now - points[-1][0] >= 0.02:
-                    points.append((now, value))
-                while now - points[0][0] > SECONDS:
-                    points.popleft()
+    def save_values(self):
+        self.shown_or_complain()
+        path, _ = QFileDialog.getSaveFileName(self, "Save values", "values.csv", "Spreadsheet (*.csv)")
+        if path:
+            self.write_values(path)
 
-    def clicked(self, number, _column):
-        for key, line in self.values.items():
-            if line[3] == number:
-                self.chosen = key
+    def write_values(self, path):
+        with open(path, "w", newline="", encoding="utf-8") as file:
+            out = csv.writer(file)
+            out.writerow(["Time (s)", "Port", "Message", "Value", "Number", "Unit"])
+            for s in self.graphs.series:
+                out.writerows([t, s.port, s.message, s.name, v, s.unit] for t, v in zip(s.times, s.values))
+
+    def save_picture(self):
+        self.shown_or_complain()
+        path, _ = QFileDialog.getSaveFileName(self, "Save picture", "graphs.png", "Picture (*.png)")
+        if path:
+            self.graphs.grab().save(path)
 
     def refresh(self):
-        for (port, message, name), (value, unit, _, number) in self.values.items():
-            text = f"{value:.6g}" if isinstance(value, float) else str(value)
-            set_row(self.table, number, [port, message, name, text, unit])
-        if self.chosen in self.values:
-            value, unit, points, _ = self.values[self.chosen]
-            self.graph.title = f"{self.chosen[2]} ({unit})" if unit else self.chosen[2]
-            self.graph.points = points
-            self.graph.update()
+        self.table.blockSignals(True)
+        for number, s in enumerate(self.series.values()):
+            is_new = number >= self.table.rowCount()
+            set_row(self.table, number, [s.name, s.text, s.unit, s.message, s.port])
+            if is_new:
+                item = self.table.item(number, 0)
+                item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+                item.setData(Qt.ItemDataRole.CheckStateRole,
+                             Qt.CheckState.Checked if s.shown else Qt.CheckState.Unchecked)
+        self.table.blockSignals(False)
+        self.graphs.update()

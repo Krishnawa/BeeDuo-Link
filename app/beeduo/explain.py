@@ -5,12 +5,21 @@ pieces of long messages, so the full meaning appears next to the last piece.
 """
 
 import time
+from dataclasses import dataclass, field
 
 from . import canopen, j1939, uds
 from .frames import CanFrame
 from .isotp import IsoTp
 
 PROTOCOLS = ["Automatic", "J1939", "CANopen", "Plain CAN"]
+
+
+@dataclass
+class Explained:
+    name: str = ""
+    meaning: str = ""
+    whole: j1939.Message | None = None          # the complete J1939 message, if this was one
+    values: list = field(default_factory=list)  # OBD-II values: [(name, number, unit)]
 
 
 def is_diagnostic(frame):
@@ -30,21 +39,21 @@ class Explainer:
         self.seen_canopen = False
 
     def explain(self, frame):
-        """Return (name, meaning, whole J1939 message or None)."""
+        """Return an Explained for this frame."""
         now = time.monotonic()
         if frame.remote:
-            return "Remote request", "", None
+            return Explained("Remote request")
         if self.protocol == "Plain CAN":
-            return "", "", None
+            return Explained()
         if is_diagnostic(frame):
-            return "OBD-II / UDS", self._diagnostic(frame, now), None
+            return self._diagnostic(frame, now)
         if frame.extended and self.protocol in ("Automatic", "J1939"):
             return self._j1939(frame, now)
         if self._is_canopen(frame):
             found = canopen.explain(frame)
             if found:
-                return *found, None
-        return "", "", None
+                return Explained(*found)
+        return Explained()
 
     def _is_canopen(self, frame):
         """In Automatic, a heartbeat message gives away that this is a CANopen network."""
@@ -59,11 +68,11 @@ class Explainer:
         if whole is None:  # one piece of a long message
             pgn, source, destination, priority = j1939.split_id(frame.id)
             piece = j1939.Message(pgn, frame.data, source, destination, priority)
-            return *j1939.explain(piece), None
+            return Explained(*j1939.explain(piece))
         name, meaning = j1939.explain(whole)
         if len(whole.data) > 8:
             name += " (complete)"
-        return name, meaning, whole
+        return Explained(name, meaning, whole)
 
     def _diagnostic(self, frame, now):
         key = (frame.id, frame.extended)
@@ -74,6 +83,6 @@ class Explainer:
         message = reader.feed(CanFrame(frame.id, frame.data, frame.extended), now)
         reader.outbox.clear()
         if message:
-            return uds.explain(message)
+            return Explained("OBD-II / UDS", uds.explain(message), values=uds.read_values(message))
         kind = frame.data[0] >> 4 if frame.data else 0
-        return {1: "first piece", 2: "next piece", 3: "go on, please"}.get(kind, "")
+        return Explained("OBD-II / UDS", {1: "first piece", 2: "next piece", 3: "go on, please"}.get(kind, ""))

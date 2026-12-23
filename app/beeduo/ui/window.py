@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QDialog, QPlainTextEdit, QTabWidget, QVBoxLayout, QWidget
 
+from .. import links
 from ..explain import Explainer
 from ..frames import CanFrame
 from ..session import Session
@@ -67,7 +68,7 @@ class MainWindow(QWidget):
         self.serial_a = SerialTab(self.session, "A")
         self.serial_b = SerialTab(self.session, "B")
         self.tabs = QTabWidget()
-        for title, tab in [("Trace", self.trace), ("Values", self.signals), ("Send", self.send),
+        for title, tab in [("Trace", self.trace), ("Graphs", self.signals), ("Send", self.send),
                            ("J1939", self.j1939), ("CANopen", self.canopen),
                            ("OBD-II / UDS", self.diagnostics), ("Simulate", self.simulate),
                            ("Serial A", self.serial_a), ("Serial B", self.serial_b)]:
@@ -79,9 +80,11 @@ class MainWindow(QWidget):
         layout.addWidget(self.tabs, 1)
 
         self.session.on_frame.append(self.frame_arrived)
+        self.session.on_change.append(self.connection_changed)
         self.timers = []
         self.every(10, self.session.poll)   # handle what came in
         self.every(100, self.refresh)       # update the screen
+        self.every(50, self.refresh_graphs)  # more often, so the graphs move smoothly
         self.every(1000, self.each_second)
 
     def every(self, milliseconds, function):
@@ -91,8 +94,10 @@ class MainWindow(QWidget):
         self.timers.append(timer)
 
     def make_entry(self, frame, explainers):
-        name, meaning, whole = explainers[frame.port].explain(frame)
-        name_in_file, signals = self.database.read(frame, whole)
+        found = explainers[frame.port].explain(frame)
+        name, meaning = found.name, found.meaning
+        name_in_file, signals = self.database.read(frame, found.whole)
+        signals = signals or found.values
         if name_in_file:
             name = name_in_file
             meaning = ", ".join(f"{n} = {v:.5g} {u}" if isinstance(v, float) else f"{n} = {v} {u}"
@@ -107,18 +112,28 @@ class MainWindow(QWidget):
             self.signals.add(entry)
 
     def explain_recording(self, frames):
-        """Explain messages from a file, without mixing them up with live ones."""
+        """Explain messages from a file, and show them on the Graphs tab too."""
         explainers = {"A": Explainer(), "B": Explainer()}
         for name, explainer in explainers.items():
             explainer.protocol = self.explainers[name].protocol
-        return [self.make_entry(frame, explainers) for frame in frames]
+        entries = [self.make_entry(frame, explainers) for frame in frames]
+        self.signals.show_recording([e for e in entries if e.signals])
+        return entries
+
+    def connection_changed(self, event):
+        if isinstance(event, links.Connected):  # the device's clock starts at 0 again
+            self.signals.clear()
 
     def refresh(self):
         for tab in (self.trace, self.serial_a, self.serial_b):
             tab.refresh()  # these must keep up even while you look at another tab
-        for tab in (self.signals, self.j1939, self.canopen):
+        for tab in (self.j1939, self.canopen):
             if tab.isVisible():
                 tab.refresh()
+
+    def refresh_graphs(self):
+        if self.signals.isVisible():
+            self.signals.refresh()
 
     def each_second(self):
         for port_row in self.bar.ports.values():
