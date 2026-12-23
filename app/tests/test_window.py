@@ -8,10 +8,11 @@ import time
 
 import pytest
 from PySide6.QtCore import QStandardPaths, Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QDialog, QPlainTextEdit
 
 from beeduo.device_protocol import PortSettings
 from beeduo.frames import CanFrame
+from beeduo.ui.dashboard_tab import DialSettings
 from beeduo.ui.widgets import Banner, guarded
 from beeduo.ui.window import MainWindow
 
@@ -167,26 +168,143 @@ def test_dbc_file_and_recording(window, tmp_path):
     w.signals.load(str(dbc))
     wait(lambda: any(e.name == "MyEngine" and "MySpeed" in e.meaning for e in w.trace.model.entries))
     w.tabs.setCurrentWidget(w.signals)
-    wait(lambda: any(r[2] == "MySpeed" for r in cells(w.signals.table)))
+    wait(lambda: any(r[0] == "MySpeed" for r in cells(w.signals.table)))
+    wait(lambda: sum(e.name == "MyEngine" for e in w.trace.model.entries) > 5)
     path = tmp_path / "trip.asc"
     from beeduo import logfile
     logfile.save(str(path), [e.frame for e in w.trace.model.entries])
     w.trace.pause.setChecked(True)
     w.trace.show_recording(str(path))
     assert any(e.name == "MyEngine" for e in w.trace.model.entries)
+    speed = next(s for s in w.signals.series.values() if s.name == "MySpeed")
+    assert len(speed.times) > 5 and w.logic.timeline.lanes  # the recording has graphs too
 
 
-def test_serial_tab(window):
+def test_both_serial_ports_at_once(window):
     w = window
-    w.session.set_port("A", PortSettings("RS485", 9600))
-    w.session.set_port("B", PortSettings("UART", 115200))
-    wait(lambda: w.session.settings["A"].mode == "RS485" and w.session.settings["B"].mode == "UART")
+    for port in "AB":
+        w.session.set_port(port, PortSettings("RS485", 9600))
+    wait(lambda: all(w.session.settings[p].mode == "RS485" for p in "AB"))
     allow(w)
-    press(w.serial.ask_modbus)
-    wait(lambda: "values: 215, 480, 1013" in w.serial.output.toPlainText())
-    w.serial.port.setCurrentText("B")
-    w.serial.view_as.setCurrentText("Text")
-    w.serial.input.setText("hello")
-    press(w.serial.send)
-    wait(lambda: "You said: hello" in w.serial.output.toPlainText())
-    wait(lambda: "temperature=" in w.serial.output.toPlainText())
+    w.serial_a.value.setText("1")
+    w.serial_b.value.setText("3")
+    press(w.serial_a.ask_modbus)
+    press(w.serial_b.ask_modbus)
+    text_a, text_b = w.serial_a.output.toPlainText, w.serial_b.output.toPlainText
+    wait(lambda: "Modbus" in text_a() and "Modbus" in text_b())
+    assert "values: 215\n" in text_a() and "values: 215, 480, 1013" in text_b()
+    assert "480" not in text_a()  # nothing from port B may show up on port A
+
+
+def test_serial_text(window):
+    w = window
+    w.session.set_port("B", PortSettings("UART", 115200))
+    wait(lambda: w.session.settings["B"].mode == "UART")
+    w.session.allow_sending("B", True)
+    w.serial_b.input.setText("hello")
+    press(w.serial_b.send)
+    wait(lambda: "You said: hello" in w.serial_b.output.toPlainText())
+    wait(lambda: "temperature=" in w.serial_b.output.toPlainText())
+    assert not w.serial_a.output.toPlainText()
+
+
+def test_about_names_the_lgpl_libraries(window):
+    window.show_about()
+    text = window.findChild(QDialog).findChild(QPlainTextEdit).toPlainText()
+    assert "PySide6" in text and "python-can" in text and "MIT" in text
+
+
+def test_dashboard(window):
+    w = window
+    w.tabs.setCurrentWidget(w.dashboard)
+    board = w.dashboard.dashboard
+    wait(lambda: all(board.value(d.name) is not None for d in board.dials))
+    wait(lambda: board.light("Check engine"))  # the pretend truck has a fault
+    assert board.light("Stop engine") is False and board.light("Low battery") is False
+    w.dashboard.change_dial(0)
+    settings = w.findChild(DialSettings)
+    settings.value.setCurrentText("Engine torque")
+    settings.boxes["highest"].setText("-5")
+    settings.check()
+    assert "higher" in settings.problem.text()
+    settings.boxes["highest"].setText("125")
+    settings.boxes["warn_above"].setText("20")
+    settings.check()
+    assert board.warning(board.dials[0]) == "Too high" and board.dials[0].unit == "%"
+    assert MainWindow().dashboard.dashboard.dials[0].name == "Engine torque"  # it was saved
+    w.dashboard.reset_dials()
+    assert board.dials[0].name == "Engine speed"
+    QApplication.processEvents()
+
+
+def test_add_and_remove_dials(window):
+    w = window
+    w.tabs.setCurrentWidget(w.dashboard)
+    tab, board = w.dashboard, w.dashboard.dashboard
+    press(tab.reset_dials)
+    wait(lambda: board.value("Engine torque") is not None)
+    press(tab.add_dial)
+    settings = w.findChildren(DialSettings)[-1]
+    assert settings.value.currentText() == "Engine torque"  # it comes in, and has no dial yet
+    assert settings.value.findText("Fuel rate") >= 0  # known, but this truck does not send it
+    settings.check()
+    assert len(tab.dials) == 7 and board.dials[6].unit == "%" and board.dials[6].highest == 100
+    for _ in range(5):
+        press(tab.add_dial)
+        w.findChildren(DialSettings)[-1].check()
+    press(tab.add_dial)
+    assert "room for 12" in Banner.current.text() and len(tab.dials) == 12
+    while board.dials:
+        tab.change_dial(0)
+        w.findChildren(DialSettings)[-1].removed.emit()
+    assert not tab.dials and not MainWindow().dashboard.dashboard.dials  # it was saved
+    wait(lambda: board.light("Low battery") is False)  # the lights work without dials
+    press(tab.reset_dials)
+    assert len(tab.dials) == 6
+    QApplication.processEvents()
+
+
+def test_graphs(window, tmp_path):
+    w = window
+    w.tabs.setCurrentWidget(w.signals)
+    wait(lambda: len(w.signals.graphs.series) == 3)  # the favorites start by themselves
+    wait(lambda: w.signals.table.rowCount() >= 6)
+    oil = next(r for r in range(w.signals.table.rowCount())
+               if w.signals.table.item(r, 0).text() == "Oil pressure")
+    w.signals.table.item(oil, 0).setCheckState(Qt.CheckState.Checked)
+    assert [s.name for s in w.signals.graphs.series].count("Oil pressure") == 1
+    speed = next(s for s in w.signals.graphs.series if s.name == "Engine speed")
+    wait(lambda: len(speed.times) > 20)
+    assert all(700 <= v <= 1700 for v in speed.values)
+    assert speed.at(speed.times[5]) == speed.values[5]
+    press(w.signals.pause_or_follow)
+    stopped_at = w.signals.graphs.right_time
+    wait(lambda: w.signals.graphs.newest > stopped_at + 0.3)
+    assert w.signals.graphs.right_time == stopped_at
+    w.signals.write_values(tmp_path / "values.csv")
+    assert "Engine speed" in (tmp_path / "values.csv").read_text(encoding="utf-8")
+
+
+def test_obd_values_get_graphs(window):
+    w = window
+    allow(w)
+    w.diagnostics.live.click()
+    wait(lambda: any(s.port == "B" and s.name == "Coolant temperature" and s.values[-1] == 85
+                     for s in w.signals.series.values()), 10)
+
+
+def test_logic_view(window):
+    w = window
+    w.session.set_port("B", PortSettings("UART", 9600))
+    wait(lambda: {"CAN A", "Serial B"} <= set(w.logic.timeline.lanes))
+    starts, blocks = w.logic.timeline.lanes["CAN A"]
+    wait(lambda: len(blocks) > 30)
+    for before, after in zip(blocks, blocks[1:]):  # one message at a time on the wire
+        assert after.start >= before.start + before.seconds - 1e-5
+    entry = next(e for e in w.trace.model.entries if e.frame.id == 0x0CF00400)
+    w.show_bits(entry)
+    assert w.tabs.currentWidget() is w.logic and w.logic.bit_view.bits
+    assert "0CF00400" in w.logic.title.text()
+    w.logic.show_block(w.logic.timeline.lanes["Serial B"][1][0])
+    assert not w.logic.bit_view.is_can
+    QApplication.processEvents()

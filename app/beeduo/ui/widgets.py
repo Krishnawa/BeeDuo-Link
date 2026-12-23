@@ -1,6 +1,8 @@
 """widgets.py: small building blocks that all tabs share."""
 
-from PySide6.QtCore import Qt
+from pathlib import Path
+
+from PySide6.QtCore import QStandardPaths, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton,
     QTableWidget, QTableWidgetItem, QWidget)
@@ -41,6 +43,13 @@ def guarded(function):
             show_problem(str(error))
 
     return run
+
+
+def saved_file(name):
+    """Where the app keeps a small file of its own, such as your list of messages."""
+    folder = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / name
 
 
 def button(text, function, tip=""):

@@ -1,20 +1,14 @@
 """send_tab.py: write CAN messages, send them once or on repeat, and keep them for later."""
 
 import json
-from pathlib import Path
 
-from PySide6.QtCore import QStandardPaths, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QLabel, QTableWidgetItem, QVBoxLayout, QWidget
 
 from ..frames import CanFrame, check_frame, hex_text, parse_hex, parse_number
 from ..simulation import RepeatedMessage, due_messages
 from ..session import NotAllowed
-from .widgets import button, choice, field, row, set_row, show_problem, table
-
-
-def saved_list_path():
-    folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
-    return Path(folder) / "messages.json"
+from .widgets import button, choice, field, row, saved_file, set_row, show_problem, table
 
 
 class MessageForm(QWidget):
@@ -146,16 +140,14 @@ class SendTab(QWidget):
 
     # The list is kept in a small file, so it is still there next time. Repeat is always off then.
     def save(self):
-        path = saved_list_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps([{
+        saved_file("messages.json").write_text(json.dumps([{
             "name": m.name, "port": m.frame.port, "id": m.frame.id, "extended": m.frame.extended,
             "fd": m.frame.fd, "data": m.frame.data.hex(), "milliseconds": m.milliseconds,
         } for m in self.messages], indent=2))
 
     def load(self):
         try:
-            for item in json.loads(saved_list_path().read_text()):
+            for item in json.loads(saved_file("messages.json").read_text()):
                 frame = CanFrame(item["id"], bytes.fromhex(item["data"]), item["extended"],
                                  item["fd"], item["fd"], port=item["port"])
                 check_frame(frame)

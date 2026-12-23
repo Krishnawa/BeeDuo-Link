@@ -6,7 +6,7 @@ A CAN and serial analyzer for Windows and Linux. It works today with a simulated
 
 ## Start the app
 
-**The easy way:** on GitHub, open **Actions**, choose the newest green **Desktop app** run, and download the Windows or Linux file under **Artifacts**. Unzip it and start it. You need to be signed in to GitHub. Windows may warn about an unknown program, because the file is not signed.
+**The easy way:** on GitHub, open **Actions**, choose the newest green **Desktop app** run, and download the Windows or Linux file under **Artifacts**. Unzip it and start it. Keep `LICENSES.txt` with the program if you share it. You need to be signed in to GitHub. Windows may warn about an unknown program, because the file is not signed.
 
 **From the code:** install [Python](https://www.python.org/downloads/) 3.10 or newer, open a terminal in this `app` folder, then type:
 
@@ -20,18 +20,23 @@ python main.py
 
 Then press **Connect**. "Simulated device" is already chosen. Port A has a pretend truck engine, and port B has a pretend motor and car computer.
 
+**New here?** Read the [guide to the app](../docs/app-guide.md), with pictures of every part. To automate your work, read [Write your own scripts](../docs/app-scripting.md).
+
 ## What each tab does
 
 | Tab | What you can do | Similar to |
 | --- | --- | --- |
 | Trace | See every message with its meaning, or the latest one of each ID. Filter, save and open recordings | CANalyzer, PCAN-View |
-| Values | See named values such as engine speed, with a graph. Open DBC files for your own names | CANalyzer, SavvyCAN |
+| Dashboard | Dials and warning lights for engine speed, temperature, oil pressure and more. Add, change and remove dials | CANalyzer panels |
+| Graphs | Tick values to see them as live graphs. Zoom, go back in time, save. Open DBC files for your own names | canAnalyser, SavvyCAN |
+| Logic | See messages on a time line, and the bits of each message | DSView, PulseView |
 | Send | Send a message once or on repeat, and keep a list of saved commands | PCAN-View, CANalyzer |
 | J1939 | Send a PGN, ask for one, and see devices and active faults. Long messages work both ways | CANalyzer's J1939 option |
 | CANopen | See nodes, start and stop them, and read or write their settings | CANopen setup tools |
 | OBD-II / UDS | Read and clear fault codes, read the VIN and live values, or send any request | Diagnostic testers |
 | Simulate | Stand in for a missing device, reply automatically, and play recordings back | CANoe, BUSMASTER |
-| Serial | Send and receive on UART, RS232 and RS485, with help for Modbus RTU | PuTTY, Modbus tools |
+| Scripts | Write small Python scripts that read values, send messages and check the results | CANoe test scripts |
+| Serial A, Serial B | One tab for each port, so both can work at the same time. Send and receive on UART, RS232 and RS485, with help for Modbus RTU | PuTTY, Modbus tools |
 
 The ideas come from those tools. None of their code was copied.
 
@@ -58,6 +63,7 @@ Other adapters need their maker's driver. A NEXIQ adapter does not work with thi
 
 ## What it cannot do
 
+- **Show the real electrical signal.** The Logic tab works the bits out from each message. Noise, wrong voltages and bad cables need an oscilloscope or a real logic analyzer.
 - **LIN, K-Line, J1850 and FlexRay** need extra chips that BeeDuo-Link does not have.
 - **Vector's own programs** do not work with BeeDuo-Link. They need Vector's hardware.
 - **Bluetooth** is much slower than USB. Use USB for a busy CAN bus, or tick "Filter in the device".
@@ -84,14 +90,22 @@ New to the code? Read them in this order.
 | `beeduo/modbus.py` | Modbus RTU, for RS485 |
 | `beeduo/explain.py` | Gives each message a name and a meaning |
 | `beeduo/signals.py` | Named values, and DBC files |
+| `beeduo/dashboard.py` | Decides what the dials and warning lights show |
+| `beeduo/bits.py` | Works out the bits of a message, for the Logic tab |
+| `beeduo/scripting.py` | Runs the scripts that users write, and holds words such as `send` and `read` |
+| `beeduo/examples/` | The example scripts |
 | `beeduo/simulation.py` | Repeated messages, automatic replies and playback |
 | `beeduo/logfile.py` | Saves and opens recordings |
 | `beeduo/ui/window.py` | The main window |
 | `beeduo/ui/connect_bar.py` | The top part, with the connection and port settings |
-| `beeduo/ui/..._tab.py` | One file for each tab |
+| `beeduo/ui/..._tab.py` | One file for each tab. `signals_tab.py` is the Graphs tab |
+| `beeduo/ui/graphs.py` | Draws the graphs |
+| `beeduo/ui/time_view.py` | Zooming, dragging and the time axis, for graphs and the Logic tab |
 | `beeduo/ui/widgets.py` | Small parts that all tabs share |
 | `tests/` | Checks that everything works |
-| `build.py` | Makes the single program file |
+| `build.py` | Makes the single program file, and `LICENSES.txt` with the licences of everything inside |
+| `beeduo/NOTICES.txt` | The text behind the **About** button |
+| `licenses/` | Licence texts that some libraries do not bring along |
 
 An easy first change: add a message to `PGN_NAMES` in `j1939.py`, then start the app again.
 
@@ -103,3 +117,12 @@ python -m pytest
 ```
 
 J1939, CANopen and ISO-TP are also checked against independent free libraries, so our code is not only tested against itself. GitHub runs all tests on Windows and Linux after every change to the app.
+
+## Licence
+
+The app is open source under the [MIT licence](../LICENSE). Anyone may use, change, share and sell it, as long as they keep the copyright notice and the licence text.
+
+It uses other people's libraries, which keep their own licences. Most are MIT or BSD. **PySide6** and **python-can** use the LGPL. If you share or sell the app:
+
+- Keep `LICENSES.txt` with the program, and keep the **About** button.
+- Let people replace those two libraries with their own versions. Sharing the source code, as this repository does, makes that possible. To swap one, install your version with `pip`, then run `python main.py` or `python build.py`.

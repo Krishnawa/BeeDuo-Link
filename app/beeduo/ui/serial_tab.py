@@ -1,4 +1,7 @@
-"""serial_tab.py: a terminal for UART, RS232 and RS485, with help for Modbus."""
+"""serial_tab.py: a terminal for UART, RS232 and RS485, with help for Modbus.
+
+The window makes two of these tabs, one for each port, so both can work at the same time.
+"""
 
 import time
 
@@ -14,11 +17,10 @@ ENDINGS = {"Nothing": b"", "CR LF": b"\r\n", "LF": b"\n", "CR": b"\r"}
 
 
 class SerialTab(QWidget):
-    def __init__(self, session):
+    def __init__(self, session, port):
         super().__init__()
         self.session = session
-        self.port = choice(["A", "B"])
-        self.port.currentIndexChanged.connect(self.port_changed)
+        self.port = port  # "A" or "B"
         self.view_as = choice(["Text", "Hex"])
         self.times = QCheckBox("Show times")
         self.output = QPlainTextEdit(readOnly=True)
@@ -40,7 +42,7 @@ class SerialTab(QWidget):
         self.modbus_reply = None  # bytes collected since the last Modbus question
 
         layout = QVBoxLayout(self)
-        layout.addWidget(row("Port", self.port, "Show as", self.view_as, self.times, None,
+        layout.addWidget(row(f"Port {port}", "Show as", self.view_as, self.times, None,
                              button("Clear", self.output.clear), button("Save…", self.save)))
         layout.addWidget(self.output)
         layout.addWidget(row(self.input, "as", self.send_as, "then add", self.ending,
@@ -51,10 +53,6 @@ class SerialTab(QWidget):
         session.on_serial.append(self.arrived)
         session.on_tick.append(self.tick)
 
-    def port_changed(self, *_):
-        self.output.clear()
-        self.pending, self.last_kind, self.modbus_reply = [], None, None
-
     def send(self):
         text = self.input.text()
         if self.send_as.currentText() == "Hex":
@@ -62,7 +60,7 @@ class SerialTab(QWidget):
         else:
             data = text.encode() + ENDINGS[self.ending.currentText()]
         if data:
-            self.session.send_serial(self.port.currentText(), data)
+            self.session.send_serial(self.port, data)
             self.input.clear()
 
     def ask_modbus(self):
@@ -71,14 +69,14 @@ class SerialTab(QWidget):
         except ValueError:
             raise ValueError("Device, register and value must be whole numbers.") from None
         function = modbus.FUNCTIONS[self.function.currentText()]
-        self.session.send_serial(self.port.currentText(),
+        self.session.send_serial(self.port,
                                  modbus.build_request(numbers[0], function, *numbers[1:]))
         self.view_as.setCurrentText("Hex")
         self.modbus_reply = b""
         self.modbus_deadline = time.monotonic() + 1.5
 
     def arrived(self, item):
-        if item.port != self.port.currentText():
+        if item.port != self.port:
             return
         if self.modbus_reply is not None and not item.sent:
             self.modbus_reply += item.data
@@ -103,7 +101,8 @@ class SerialTab(QWidget):
     def tick(self, now):
         if self.modbus_reply is not None and now > self.modbus_deadline:
             self.modbus_reply = None
-            show_problem("The Modbus device did not answer. Check its address, speed and wires.")
+            show_problem(f"The Modbus device on port {self.port} did not answer. "
+                         "Check its address, speed and wires.")
 
     def refresh(self):
         if self.pending:
@@ -115,7 +114,7 @@ class SerialTab(QWidget):
             bar.setValue(bar.maximum())
 
     def save(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Save text", "serial.txt", "Text (*.txt)")
+        path, _ = QFileDialog.getSaveFileName(self, "Save text", f"serial-{self.port}.txt", "Text (*.txt)")
         if path:
             with open(path, "w", encoding="utf-8") as file:
                 file.write(self.output.toPlainText())

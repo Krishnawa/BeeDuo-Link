@@ -1,0 +1,32 @@
+BeeDuo-Link Analyzer
+Copyright (c) 2025 Krishnaswaroop
+
+This app is open source under the MIT licence. You may use, change, share and sell it, as
+long as you keep the copyright notice and the licence text. It comes without any warranty.
+Source code: https://github.com/Krishnawa/BeeDuo-Link
+
+
+LIBRARIES UNDER THE LGPL, VERSION 3
+
+This app uses these libraries. They are free software under the GNU Lesser General Public
+License (LGPL) version 3, and they belong to their own authors. We did not change them.
+
+  Qt and Qt for Python (PySide6 and Shiboken6), by The Qt Company and contributors
+    Source code: https://download.qt.io/official_releases/
+
+  python-can, by Brian Thorne and contributors
+    Source code: https://github.com/hardbyte/python-can
+
+You may replace these libraries with your own versions, and you may study and take apart this
+app to do so. Download our source code, install your version of the library with pip, and run
+"python main.py", or "python build.py" to make a new program file. app/README.md explains
+each step.
+
+
+OTHER LIBRARIES
+
+  bleak (MIT), cantools (MIT) and pyserial (BSD), plus the smaller libraries they need, and
+  Python itself (Python Software Foundation licence).
+
+The file LICENSES.txt, which comes with the downloaded program, has the full licence texts.
+In the source code, look in app/licenses.
